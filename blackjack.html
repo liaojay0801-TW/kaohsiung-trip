@@ -834,6 +834,24 @@
     </div>
   </section>
 
+  <!-- Collapsible Side Status & Chat Panel -->
+  <button class="side-toggle" id="sideToggle">
+    📋 狀態 & 聊天 <span class="side-badge" id="sideBadge">0</span>
+  </button>
+  <aside class="side-panel" id="sidePanel">
+    <div class="side-head">
+      <span>📋 牌桌動態與聊天</span>
+      <button class="side-close" id="sideClose">✕</button>
+    </div>
+    <div class="side-feed" id="sideFeed">
+      <div class="feed-item sys">這裡會顯示玩家進出、暫離狀態與聊天訊息</div>
+    </div>
+    <div class="side-input-row">
+      <input type="text" class="side-input" id="sideInput" maxlength="120" placeholder="在這裡打字聊天..." />
+      <button class="side-send" id="sideSend">送出</button>
+    </div>
+  </aside>
+
   <script>
     // ====== Web Audio Synthesizer ======
     let soundOn = true;
@@ -1875,23 +1893,5 @@
       if (e.key === "Enter") document.getElementById("sideSend").click();
     });
   </script>
-
-  <!-- Collapsible Side Status & Chat Panel -->
-  <button class="side-toggle" id="sideToggle">
-    📋 狀態 & 聊天 <span class="side-badge" id="sideBadge">0</span>
-  </button>
-  <aside class="side-panel" id="sidePanel">
-    <div class="side-head">
-      <span>📋 牌桌動態與聊天</span>
-      <button class="side-close" id="sideClose">✕</button>
-    </div>
-    <div class="side-feed" id="sideFeed">
-      <div class="feed-item sys">這裡會顯示玩家進出、暫離狀態與聊天訊息</div>
-    </div>
-    <div class="side-input-row">
-      <input type="text" class="side-input" id="sideInput" maxlength="120" placeholder="在這裡打字聊天..." />
-      <button class="side-send" id="sideSend">送出</button>
-    </div>
-  </aside>
 </body>
 </html>
