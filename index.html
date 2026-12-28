@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>高雄 2天1夜慢旅指南｜台中開 Model Y 出發・長輩友善版</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --surface: #ffffff;
+      --surface-soft: #f0ece3;
+      --text: #1c242b;
+      --text-muted: #5b6770;
+      --primary: #0f6270;
+      --primary-light: #e3f1f3;
+      --accent: #d97724;
+      --accent-light: #fdf0e4;
+      --tesla: #181b20;
+      --tesla-red: #e82127;
+      --border: #e2ddd2;
+      --day1: #0f6270;
+      --day2: #d97724;
+      --ev: #16a34a;
+      --radius: 16px;
+      --shadow: 0 8px 28px rgba(24, 34, 43, 0.07);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Noto Sans TC', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    /* Hero Section */
+    .hero {
+      background: linear-gradient(135deg, #0c4a55 0%, #143642 55%, #1c252c 100%);
+      color: #fff;
+      padding: 44px 24px 36px;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      right: -80px;
+      top: -80px;
+      width: 360px;
+      height: 360px;
+      background: radial-gradient(circle, rgba(217,119,36,0.22) 0%, rgba(217,119,36,0) 70%);
+      pointer-events: none;
+    }
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+    }
+    .hero-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      background: rgba(255,255,255,0.14);
+      backdrop-filter: blur(6px);
+    }
+    .badge.ev { background: rgba(232, 33, 39, 0.22); border: 1px solid rgba(255,255,255,0.2); }
+    .hero h1 {
+      font-size: clamp(26px, 4vw, 38px);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+    }
+    .hero p {
+      color: rgba(255,255,255,0.85);
+      max-width: 780px;
+      font-size: 15.5px;
+    }
+
+    /* Quick Stats Bar */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-top: 24px;
+    }
+    .stat-card {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .stat-label {
+      font-size: 12px;
+      color: rgba(255,255,255,0.72);
+      margin-bottom: 4px;
+    }
+    .stat-value {
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    /* Top Nav / Filter */
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 400;
+      background: rgba(246, 244, 239, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+    }
+    .toolbar-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .tab-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .route-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .gmap-route-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      transition: all 0.18s ease;
+    }
+    .gmap-route-btn:hover {
+      background: var(--primary-light);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .gmap-route-btn.day2:hover {
+      background: var(--accent-light);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Main Layout */
+    .main-wrap {
+      max-width: 1320px;
+      margin: 24px auto 56px;
+      padding: 0 24px;
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    /* Map Panel */
+    .map-panel {
+      position: sticky;
+      top: 72px;
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .map-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .map-title {
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .map-mode-switch {
+      display: inline-flex;
+      background: var(--surface-soft);
+      padding: 4px;
+      border-radius: 10px;
+      gap: 4px;
+    }
+    .mode-btn {
+      border: none;
+      background: transparent;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .mode-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+
+    .map-canvas-wrap {
+      position: relative;
+      height: 520px;
+      width: 100%;
+      background: #e9e5dc;
+    }
+    #leafletMap, #googleMapFrame {
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+    #googleMapFrame { display: none; }
+    .map-footer {
+      padding: 12px 18px;
+      background: var(--surface-soft);
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 500;
+    }
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .dot.d1 { background: var(--day1); }
+    .dot.d2 { background: var(--day2); }
+    .dot.ev { background: var(--ev); }
+
+    /* Itinerary List */
+    .itinerary-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .day-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      border-radius: 14px;
+      color: #fff;
+      font-weight: 700;
+    }
+    .day-banner.d1 { background: linear-gradient(135deg, #0f6270, #168293); }
+    .day-banner.d2 { background: linear-gradient(135deg, #c76516, #e08335); }
+    .day-banner small { font-weight: 500; opacity: 0.9; display: block; font-size: 13px; }
+
+    .spot-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: 0 3px 12px rgba(24, 34, 43, 0.04);
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+      cursor: pointer;
+    }
+    .spot-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow);
+      border-color: #c9c1b2;
+    }
+    .spot-card.active {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(15, 98, 112, 0.14);
+    }
+    .spot-card.day2.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(217, 119, 36, 0.16);
+    }
+
+    .spot-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .spot-num-title {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .spot-num {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .spot-num.d1 { background: var(--day1); }
+    .spot-num.d2 { background: var(--day2); }
+    .spot-num.ev { background: var(--ev); }
+
+    .spot-time {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--primary);
+      letter-spacing: 0.02em;
+    }
+    .spot-card.day2 .spot-time { color: var(--accent); }
+    .spot-card.ev-card .spot-time { color: var(--ev); }
+
+    .spot-name {
+      font-size: 18px;
+      font-weight: 800;
+      line-height: 1.3;
+    }
+    .spot-cat {
+      font-size: 12px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      color: var(--text-muted);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .spot-desc {
+      font-size: 14.5px;
+      color: #36414a;
+      margin-bottom: 12px;
+    }
+
+    .elder-box {
+      background: #f9f7f2;
+      border: 1px solid #ebe5d8;
+      border-radius: 12px;
+      padding: 11px 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 14px;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+    .elder-item strong { color: var(--text); }
+
+    .spot-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      transition: all 0.15s ease;
+    }
+    .btn:hover { background: var(--surface-soft); }
+    .btn.primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .btn.primary:hover { background: #0b4f5a; }
+    .btn.gmap {
+      background: #eef6ff;
+      color: #1558d6;
+      border-color: #cfe2ff;
+    }
+    .btn.gmap:hover { background: #dcebff; }
+
+    /* Bottom Info Sections */
+    .extra-section {
+      max-width: 1320px;
+      margin: 0 auto 56px;
+      padding: 0 24px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+    .info-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      box-shadow: var(--shadow);
+    }
+    .info-panel.tesla-panel {
+      background: linear-gradient(145deg, #171a20, #232832);
+      color: #f3f5f7;
+      border-color: #2f3542;
+    }
+    .info-panel h2 {
+      font-size: 19px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .checklist {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .checklist label {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      cursor: pointer;
+      font-size: 14.5px;
+    }
+    .checklist input[type="checkbox"] {
+      margin-top: 4px;
+      width: 17px;
+      height: 17px;
+      accent-color: var(--primary);
+    }
+    .checklist label.done span {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .ev-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 14px;
+    }
+    .ev-item {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .ev-item a {
+      background: rgba(255,255,255,0.14);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .ev-item a:hover { background: rgba(255,255,255,0.24); }
+
+    /* Custom Leaflet Pin */
+    .custom-pin {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      color: #fff;
+      font-weight: 800;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2.5px solid #fff;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+    }
+
+    @media (max-width: 980px) {
+      .main-wrap { grid-template-columns: 1fr; }
+      .map-panel { position: relative; top: 0; }
+      .map-canvas-wrap { height: 390px; }
+      .extra-section { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .elder-box { grid-template-columns: 1fr; }
+      .hero { padding: 30px 18px 26px; }
+      .main-wrap, .extra-section { padding: 0 16px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="hero">
+    <div class="container">
+      <div class="hero-badges">
+        <span class="badge">🚗 台中出發 → 高雄</span>
+        <span class="badge ev">⚡ Tesla Model Y 電旅路線</span>
+        <span class="badge">👵👴 50歲長輩友善・慢步調少爬坡</span>
+      </div>
+      <h1>高雄 2天1夜港都慢旅指南</h1>
+      <p>專為「台中開 Model Y 南下＋50歲長輩同行」設計的不繞路行程。全線挑選平面好走、遮蔭或冷氣充足、停車寬敞且具電梯/無障礙設施的質感景點，點擊任一景點即可聯動 Google Map 圖資與一鍵導航。</p>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">單程距離與車程</div>
+          <div class="stat-value">約 205 km・2.5～3 小時</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Model Y 預估電耗</div>
+          <div class="stat-value">單程約 38%～45% 電量</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">長輩步行強度</div>
+          <div class="stat-value">★☆☆☆☆ 輕鬆平地為主</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">推薦補電策略</div>
+          <div class="stat-value">市區超充 or 飯店慢充</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="toolbar">
+    <div class="toolbar-inner">
+      <div class="tabs">
+        <button class="tab-btn active" data-filter="all">全部行程 (9站)</button>
+        <button class="tab-btn" data-filter="day1">Day 1 港灣藝文</button>
+        <button class="tab-btn" data-filter="day2">Day 2 文化返程</button>
+        <button class="tab-btn" data-filter="ev">⚡ 超充與休息站</button>
+      </div>
+      <div class="route-actions">
+        <a class="gmap-route-btn" target="_blank" rel="noopener"
+           href="https://www.google.com/maps/dir/台中/西螺服務區/棧貳庫KW2/大港橋/高雄流行音樂中心/高雄萬豪酒店">
+          🗺️ 開啟 Day 1 Google Maps 完整路線
+        </a>
+        <a class="gmap-route-btn day2" target="_blank" rel="noopener"
+           href="https://www.google.com/maps/dir/高雄萬豪酒店/內惟藝術中心/蓮池潭龍虎塔/劉家酸菜白肉鍋左營創始店/佛光山佛陀紀念館/台中">
+          🗺️ 開啟 Day 2 Google Maps 完整路線
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="main-wrap">
+    <!-- Left Sticky Map -->
+    <section class="map-panel">
+      <div class="map-header">
+        <div class="map-title">📍 路線與 Google Map 圖資聯動</div>
+        <div class="map-mode-switch">
+          <button class="mode-btn active" id="btnModeLeaflet">總覽路線圖</button>
+          <button class="mode-btn" id="btnModeGmap">Google Map 圖資預覽</button>
+        </div>
+      </div>
+      <div class="map-canvas-wrap">
+        <div id="leafletMap"></div>
+        <iframe id="googleMapFrame" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+          src="https://maps.google.com/maps?q=高雄棧貳庫KW2&hl=zh-TW&z=14&output=embed"></iframe>
+      </div>
+      <div class="map-footer">
+        <div class="legend">
+          <span class="legend-item"><i class="dot d1"></i> Day 1 港灣線</span>
+          <span class="legend-item"><i class="dot d2"></i> Day 2 文化線</span>
+          <span class="legend-item"><i class="dot ev"></i> 休息/超充站</span>
+        </div>
+        <div id="selectedSpotHint" style="color: var(--text-muted); font-weight: 500;">
+          點擊右側景點卡片可切換圖資焦點
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Itinerary Cards -->
+    <section class="itinerary-col" id="itineraryList"></section>
+  </main>
+
+  <section class="extra-section">
+    <div class="info-panel tesla-panel">
+      <h2>⚡ Model Y 台中⇄高雄 補電與行車攻略</h2>
+      <p style="color: #b7c0ca; font-size: 14px; margin-bottom: 14px;">
+        台中出發建議充至 <strong>85%～90%</strong>，走國道1號南下可直達高雄無須中途硬充；回程前在高雄超充站或飯店補滿，返程一路順暢。
+      </p>
+      <div class="ev-list">
+        <div class="ev-item">
+          <div>
+            <strong>途中休息｜國道1號 西螺服務區</strong>
+            <div style="font-size:12.5px; color:#b7c0ca;">約行程中段（1小時處），長輩上廁所買咖啡最剛好</div>
+          </div>
+          <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=國道1號西螺服務區">導航 ↗</a>
+        </div>
+        <div class="ev-item">
+          <div>
+            <strong>高雄超充｜義享時尚廣場（近萬豪）</strong>
+            <div style="font-size:12.5px; color:#b7c0ca;">地下室超充＋商場冷氣、餐廳豐富，長輩可逛街休息</div>
+          </div>
+          <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Tesla+Supercharger+高雄義享天地">導航 ↗</a>
+        </div>
+        <div class="ev-item">
+          <div>
+            <strong>高雄超充｜高雄軟體園區 / 夢時代</strong>
+            <div style="font-size:12.5px; color:#b7c0ca;">靠近港灣與愛河灣，Day 1 傍晚順路補電首選</div>
+          </div>
+          <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=高雄軟體園區+Tesla+Supercharger">導航 ↗</a>
+        </div>
+        <div class="ev-item">
+          <div>
+            <strong>長輩乘車小技巧</strong>
+            <div style="font-size:12.5px; color:#b7c0ca;">上車前 5 分鐘用 Tesla App 開啟「恆溫控制」預冷；後座建議調高 1 度避免長輩著涼。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-panel">
+      <h2>🧳 50歲長輩同行・貼心行前清單</h2>
+      <p style="color: var(--text-muted); font-size: 13.5px; margin-bottom: 14px;">
+        勾選項目會自動儲存在瀏覽器中，出發前逐一確認：
+      </p>
+      <ul class="checklist" id="checklist">
+        <li><label><input type="checkbox" data-key="c1" /><span><strong>薄外套 / 防曬遮陽帽：</strong>高雄戶外日照強，但商場與 Model Y 車內冷氣足，洋蔥式穿法最舒適。</span></label></li>
+        <li><label><input type="checkbox" data-key="c2" /><span><strong>好走的氣墊運動鞋：</strong>雖然路線多為平地，仍建議穿防滑好走的鞋。</span></label></li>
+        <li><label><input type="checkbox" data-key="c3" /><span><strong>長輩常備藥與保溫水瓶：</strong>車上備好溫開水與小點心（如蘇打餅、堅果）。</span></label></li>
+        <li><label><input type="checkbox" data-key="c4" /><span><strong>車上頸枕或腰靠：</strong>2.5～3 小時車程，幫後座長輩準備支撐枕更不易疲勞。</span></label></li>
+        <li><label><input type="checkbox" data-key="c5" /><span><strong>先訂位餐廳與充電飯店：</strong>劉家酸菜白肉鍋、港灣海景餐廳及含充電樁飯店建議提前預約。</span></label></li>
+      </ul>
+    </div>
+  </section>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    const spots = [
+      {
+        id: "xiluo",
+        day: "ev",
+        num: "⚡",
+        time: "Day 1｜09:30（途中休息）",
+        name: "國道1號 西螺服務區",
+        cat: "途中休憩",
+        lat: 23.7845,
+        lng: 120.4616,
+        desc: "從台中出發約 1 小時抵達，建議在此讓長輩下車伸展筋骨、使用乾淨洗手間並買杯熱咖啡，不用趕路開到底。",
+        walk: "平地走動 5 分鐘",
+        ac: "服務區商場有冷氣與座位",
+        parking: "大型平面停車格，好停不擠",
+        restroom: "五星級公廁・有無障礙設施",
+        gmapQuery: "國道1號西螺服務區"
+      },
+      {
+        id: "kw2",
+        day: "day1",
+        num: "1",
+        time: "Day 1｜11:45 - 13:30",
+        name: "棧貳庫 KW2（午餐＋海景）",
+        cat: "美食・港灣",
+        lat: 22.6186,
+        lng: 120.2768,
+        desc: "百年歷史倉庫改建的質感港灣商場，內部全冷氣、有座位與多樣化台式/海景餐廳（如小紅麵店、掌門精釀等），邊吹冷氣邊看大船入港，長輩最喜歡。",
+        walk: "室內全平面・免曬太陽",
+        ac: "全程室內冷氣開放",
+        parking: "蓬萊停車場（就在旁邊，平面寬敞）",
+        restroom: "商場內乾淨廁所與電梯",
+        gmapQuery: "棧貳庫KW2"
+      },
+      {
+        id: "dagang",
+        day: "day1",
+        num: "2",
+        time: "Day 1｜13:45 - 15:30",
+        name: "駁二藝術特區＆大港橋",
+        cat: "文創・地標",
+        lat: 22.6194,
+        lng: 120.2816,
+        desc: "從棧貳庫沿著平坦港邊步道慢慢散步即可到達。每天下午 15:00 有大港橋水平旋轉秀！若覺得熱，可隨時走進旁邊「大港倉」吹冷氣逛小店或喝下午茶。",
+        walk: "★☆☆☆☆ 全平面無階梯",
+        ac: "大港倉 410 商場隨時可吹冷氣",
+        parking: "續停蓬萊停車場即可，免移車",
+        restroom: "大港倉＆駁二各倉庫皆有廁所",
+        gmapQuery: "高雄大港橋"
+      },
+      {
+        id: "kpmc",
+        day: "day1",
+        num: "3",
+        time: "Day 1｜16:00 - 17:45",
+        name: "高雄流行音樂中心＆愛河灣",
+        cat: "夕陽・海風",
+        lat: 22.6156,
+        lng: 120.2877,
+        desc: "下午 4 點後太陽漸弱，海風涼爽。沿着珊瑚礁群造型的木棧道與海音館外圍散步拍夕陽，建築壯觀又好拍，傍晚點燈後更是港都最美風景。",
+        walk: "★☆☆☆☆ 寬敞無障礙木棧道",
+        ac: "海音館與鯨魚堤岸有咖啡廳",
+        parking: "海音館地下停車場（空間大、有電梯）",
+        restroom: "園區多處無障礙洗手間",
+        gmapQuery: "高雄流行音樂中心"
+      },
+      {
+        id: "marriott",
+        day: "day1",
+        num: "4",
+        time: "Day 1｜18:30（晚餐＆入住）",
+        name: "高雄萬豪酒店 / 義享天地",
+        cat: "住宿・補電",
+        lat: 22.6565,
+        lng: 120.3055,
+        desc: "推薦入住高樓層、隔音佳、床鋪舒適的萬豪酒店（或鄰近愛河灣的飯店）。旁邊義享天地地下室有 Tesla 超充與多種質感餐廳（如旭集、老新台菜十全店車程僅 6 分鐘），長輩吃得好、睡得好。",
+        walk: "飯店與商場連通・全平面",
+        ac: "五星級空調與舒適休息區",
+        parking: "飯店地下停車場＋義享天地 Tesla 超充",
+        restroom: "飯店級無障礙設施",
+        gmapQuery: "高雄萬豪酒店"
+      },
+      {
+        id: "neiwei",
+        day: "day2",
+        num: "5",
+        time: "Day 2｜09:30 - 11:30",
+        name: "內惟藝術中心＆美術館園區",
+        cat: "藝術・輕散步",
+        lat: 22.6579,
+        lng: 120.2825,
+        desc: "純白流線型建築融合綠意公園，全館單層無障礙設計、不用爬樓梯！上午逛展覽、在館內質感咖啡廳喝杯飲品，再搭輕軌或漫步樹蔭步道，節奏悠閒。",
+        walk: "★☆☆☆☆ 全單層平面建築",
+        ac: "館內冷氣舒適・附設咖啡輕食",
+        parking: "內惟藝術中心戶外平面停車場（就在門口）",
+        restroom: "設計感乾淨無障礙廁所",
+        gmapQuery: "內惟藝術中心"
+      },
+      {
+        id: "lotus",
+        day: "day2",
+        num: "6",
+        time: "Day 2｜11:45 - 12:30",
+        name: "左營・蓮池潭（龍虎塔＆春秋閣）",
+        cat: "經典地標",
+        lat: 22.6806,
+        lng: 120.2923,
+        desc: "長輩來高雄最愛打卡的經典景點！停好車走上九曲橋，從龍口進、虎口出討個好兆頭（若不想爬塔可在一樓九曲橋拍照即可，視野一樣好）。",
+        walk: "★★☆☆☆ 湖畔平地為主（登塔有階梯可自由選擇）",
+        ac: "湖邊通風，旁邊物產館可吹冷氣",
+        parking: "蓮池潭風景區平面停車場（大車位多）",
+        restroom: "遊客中心旁有乾淨公廁",
+        gmapQuery: "蓮池潭龍虎塔"
+      },
+      {
+        id: "liujia",
+        day: "day2",
+        num: "7",
+        time: "Day 2｜12:40 - 14:00",
+        name: "劉家酸菜白肉鍋（左營創始店）",
+        cat: "必吃美食",
+        lat: 22.6901,
+        lng: 120.2856,
+        desc: "左營必吃老味道！炭火銅鍋酸香不嗆、肉片與手工水餃、牛肉捲餅深受長輩喜愛。室內冷氣超強、桌距寬敞，記得先電話訂位。",
+        walk: "室內用餐免走動",
+        ac: "室內冷氣強・座位舒適",
+        parking: "餐廳對面／周邊皆有大型停車場",
+        restroom: "店內備有洗手間",
+        gmapQuery: "劉家酸菜白肉鍋左營創始店"
+      },
+      {
+        id: "foguangshan",
+        day: "day2",
+        num: "8",
+        time: "Day 2｜14:30 - 16:30",
+        name: "佛光山佛陀紀念館（壓軸順路北返）",
+        cat: "文化殿堂",
+        lat: 22.7574,
+        lng: 120.4416,
+        desc: "從左營上國道10號往東只要 25 分鐘，逛完可直接接國道10號轉國道3號或1號回台中，完全不走回頭路！全區有遮蔭長廊、無障礙坡道與大型室內冷氣展館，莊嚴清淨，50歲長輩滿意度最高的一站。",
+        walk: "★☆☆☆☆ 全程平緩無障礙坡道＋遮蔭走廊",
+        ac: "本館與禮敬大廳冷氣充足・可喝茶吃素齋",
+        parking: "超大免費平面停車場，Model Y 隨意停",
+        restroom: "全區皆有寬敞乾淨無障礙洗手間",
+        gmapQuery: "佛光山佛陀紀念館"
+      }
+    ];
+
+    // Initialize Leaflet Map
+    const map = L.map("leafletMap", { scrollWheelZoom: true }).setView([22.66, 120.32], 12);
+
+    const googleStreets = L.tileLayer("https://mt1.google.com/vt/lyrs=m&hl=zh-TW&x={x}&y={y}&z={z}", {
+      attribution: "&copy; Google Maps",
+      maxZoom: 20
+    });
+    const googleHybrid = L.tileLayer("https://mt1.google.com/vt/lyrs=y&hl=zh-TW&x={x}&y={y}&z={z}", {
+      attribution: "&copy; Google Maps",
+      maxZoom: 20
+    });
+    const osmLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 19
+    });
+
+    googleStreets.addTo(map);
+    L.control.layers({
+      "Google 地圖 (繁中)": googleStreets,
+      "Google 衛星混合": googleHybrid,
+      "OpenStreetMap": osmLayer
+    }, null, { position: "topright" }).addTo(map);
+
+    const markers = {};
+    const day1Coords = [];
+    const day2Coords = [];
+
+    spots.forEach((s) => {
+      const color = s.day === "day1" ? "#0f6270" : s.day === "day2" ? "#d97724" : "#16a34a";
+      const icon = L.divIcon({
+        className: "",
+        html: `<div class="custom-pin" style="background:${color};">${s.num}</div>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15]
+      });
+
+      const marker = L.marker([s.lat, s.lng], { icon }).addTo(map);
+      marker.bindPopup(`
+        <div style="font-family:'Noto Sans TC',sans-serif; min-width:190px;">
+          <strong style="font-size:14px;">${s.name}</strong><br/>
+          <span style="font-size:12px; color:#5b6770;">${s.time}</span><br/>
+          <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.gmapQuery)}"
+             target="_blank" rel="noopener"
+             style="display:inline-block; margin-top:6px; color:#1558d6; font-weight:600; font-size:12.5px;">
+             在 Google Map 開啟 ↗
+          </a>
+        </div>
+      `);
+
+      marker.on("click", () => selectSpot(s.id, false));
+      markers[s.id] = marker;
+
+      if (s.day === "day1") day1Coords.push([s.lat, s.lng]);
+      if (s.day === "day2") day2Coords.push([s.lat, s.lng]);
+    });
+
+    // Connect Day 1 & Day 2 polylines
+    if (day1Coords.length > 1) {
+      L.polyline(day1Coords, { color: "#0f6270", weight: 4, opacity: 0.75, dashArray: "6 6" }).addTo(map);
+    }
+    if (day2Coords.length > 1) {
+      // connect from Day 1 hotel to first Day 2 spot for continuity
+      const d2Line = [day1Coords[day1Coords.length - 1], ...day2Coords];
+      L.polyline(d2Line, { color: "#d97724", weight: 4, opacity: 0.75, dashArray: "6 6" }).addTo(map);
+    }
+
+    // Fit Kaohsiung bounds initially (excluding Xiluo so Kaohsiung city is clear)
+    const khBounds = L.latLngBounds(spots.filter(s => s.id !== "xiluo").map(s => [s.lat, s.lng]));
+    map.fitBounds(khBounds, { padding: [36, 36] });
+
+    // Render Itinerary Cards
+    const listEl = document.getElementById("itineraryList");
+    let currentFilter = "all";
+    let currentMode = "leaflet";
+
+    function renderList() {
+      listEl.innerHTML = "";
+      const filtered = spots.filter(s => currentFilter === "all" || s.day === currentFilter);
+
+      let addedD1Banner = false;
+      let addedD2Banner = false;
+
+      filtered.forEach((s) => {
+        if (s.day === "day1" && !addedD1Banner) {
+          addedD1Banner = true;
+          listEl.insertAdjacentHTML("beforeend", `
+            <div class="day-banner d1">
+              <div>
+                Day 1｜港灣藝文與海景夕陽
+                <small>台中出發 → 鹽埕駁二 → 愛河灣 → 高雄市區住宿</small>
+              </div>
+              <span>🚗 ~205 km</span>
+            </div>
+          `);
+        }
+        if (s.day === "day2" && !addedD2Banner) {
+          addedD2Banner = true;
+          listEl.insertAdjacentHTML("beforeend", `
+            <div class="day-banner d2">
+              <div>
+                Day 2｜文化殿堂與順路北返
+                <small>內惟藝術中心 → 蓮池潭＆酸菜白肉鍋 → 佛光山 → 回台中</small>
+              </div>
+              <span>🛣️ 國10接國1/國3</span>
+            </div>
+          `);
+        }
+
+        const numClass = s.day === "day1" ? "d1" : s.day === "day2" ? "d2" : "ev";
+        const cardClass = s.day === "day2" ? "day2" : s.day === "ev" ? "ev-card" : "";
+
+        const card = document.createElement("article");
+        card.className = `spot-card ${cardClass}`;
+        card.dataset.id = s.id;
+        card.innerHTML = `
+          <div class="spot-top">
+            <div class="spot-num-title">
+              <span class="spot-num ${numClass}">${s.num}</span>
+              <div>
+                <div class="spot-time">${s.time}</div>
+                <h3 class="spot-name">${s.name}</h3>
+              </div>
+            </div>
+            <span class="spot-cat">${s.cat}</span>
+          </div>
+          <p class="spot-desc">${s.desc}</p>
+          <div class="elder-box">
+            <div class="elder-item">🚶 <strong>步行：</strong>${s.walk}</div>
+            <div class="elder-item">❄️ <strong>休憩：</strong>${s.ac}</div>
+            <div class="elder-item">🅿️ <strong>停車：</strong>${s.parking}</div>
+            <div class="elder-item">🚻 <strong>設施：</strong>${s.restroom}</div>
+          </div>
+          <div class="spot-actions">
+            <button class="btn primary" type="button" onclick="event.stopPropagation(); focusInGooglePreview('${s.id}')">
+              📍 在左側切換 Google 圖資
+            </button>
+            <a class="btn gmap" target="_blank" rel="noopener" onclick="event.stopPropagation();"
+               href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.gmapQuery)}">
+              🧭 Google Map 導航 ↗
+            </a>
+          </div>
+        `;
+        card.addEventListener("click", () => selectSpot(s.id, true));
+        listEl.appendChild(card);
+      });
+    }
+
+    function setMapMode(mode) {
+      currentMode = mode;
+      const leafletEl = document.getElementById("leafletMap");
+      const gmapEl = document.getElementById("googleMapFrame");
+      const btnL = document.getElementById("btnModeLeaflet");
+      const btnG = document.getElementById("btnModeGmap");
+
+      if (mode === "leaflet") {
+        leafletEl.style.display = "block";
+        gmapEl.style.display = "none";
+        btnL.classList.add("active");
+        btnG.classList.remove("active");
+        setTimeout(() => map.invalidateSize(), 50);
+      } else {
+        leafletEl.style.display = "none";
+        gmapEl.style.display = "block";
+        btnG.classList.add("active");
+        btnL.classList.remove("active");
+      }
+    }
+
+    function selectSpot(id, panMap = true) {
+      const s = spots.find(item => item.id === id);
+      if (!s) return;
+
+      document.querySelectorAll(".spot-card").forEach(el => {
+        el.classList.toggle("active", el.dataset.id === id);
+      });
+
+      document.getElementById("selectedSpotHint").textContent = `目前焦點：${s.name}`;
+      document.getElementById("googleMapFrame").src =
+        `https://maps.google.com/maps?q=${encodeURIComponent(s.gmapQuery)}&hl=zh-TW&z=15&output=embed`;
+
+      if (panMap && currentMode === "leaflet") {
+        map.setView([s.lat, s.lng], 14, { animate: true });
+        markers[id].openPopup();
+      }
+    }
+
+    window.focusInGooglePreview = function(id) {
+      selectSpot(id, false);
+      setMapMode("gmap");
+    };
+
+    document.getElementById("btnModeLeaflet").addEventListener("click", () => setMapMode("leaflet"));
+    document.getElementById("btnModeGmap").addEventListener("click", () => setMapMode("gmap"));
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentFilter = btn.dataset.filter;
+        renderList();
+      });
+    });
+
+    // Checklist persistence
+    document.querySelectorAll('#checklist input[type="checkbox"]').forEach(cb => {
+      const key = "kh_guide_" + cb.dataset.key;
+      const saved = localStorage.getItem(key) === "true";
+      cb.checked = saved;
+      cb.closest("label").classList.toggle("done", saved);
+
+      cb.addEventListener("change", () => {
+        localStorage.setItem(key, cb.checked);
+        cb.closest("label").classList.toggle("done", cb.checked);
+      });
+    });
+
+    renderList();
+  </script>
+</body>
+</html>
