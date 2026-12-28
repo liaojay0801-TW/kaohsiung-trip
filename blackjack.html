@@ -903,23 +903,21 @@
       document.getElementById("myNameHud").textContent = myName;
       document.getElementById("myTableBadge").textContent = `第 ${myTableId.slice(1)} 桌 (上限6人)`;
 
-      // If table doesn't exist yet, initialize it as host
-      if (!knownTables[myTableId]) {
-        const fresh = createEmptyTableState(myTableId);
-        fresh.seats[0] = makeSeatObj(myId, myName, myBankroll);
-        publishState(myTableId, fresh);
+      // If table doesn't exist yet OR has no live host, initialize/take over immediately
+      const existing = knownTables[myTableId];
+      if (!existing || !getHostId(existing)) {
+        const st = existing || createEmptyTableState(myTableId);
+        // Prune dead seats
+        st.seats = st.seats.map(s => (s && (now - s.lastSeen < 25000)) ? s : null);
+        const emptyIdx = st.seats.findIndex(s => !s);
+        if (emptyIdx !== -1) st.seats[emptyIdx] = makeSeatObj(myId, myName, myBankroll);
+        if (st.phase === "result" && (now - (st.resultAt || st.updatedAt || 0) >= 5000)) {
+          resetToBetting(myTableId, st);
+        } else {
+          publishState(myTableId, st);
+        }
       } else {
         sendAction({ type: "join", id: myId, name: myName, bankroll: myBankroll });
-        // Also if existing table has no live host, take over & seat self
-        setTimeout(() => {
-          const st = knownTables[myTableId];
-          if (st && !st.seats.some(s => s && s.id === myId)) {
-            const host = getHostId(st);
-            if (!host || host === myId) {
-              handleTableActionAsHost(myTableId, { type: "join", id: myId, name: myName, bankroll: myBankroll });
-            }
-          }
-        }, 700);
       }
 
       renderTablesBar();
@@ -1195,10 +1193,27 @@
     }
 
     function runHostWatchdog() {
-      if (!myTableId || !isMeHost()) return;
+      if (!myTableId) return;
       const st = knownTables[myTableId];
       if (!st) return;
       const now = Date.now();
+
+      // If no live host exists (e.g. previous host disconnected), claim seat & take over
+      if (!getHostId(st)) {
+        st.seats = st.seats.map(s => (s && (now - s.lastSeen < 25000)) ? s : null);
+        if (!st.seats.some(s => s && s.id === myId)) {
+          const emptyIdx = st.seats.findIndex(s => !s);
+          if (emptyIdx !== -1) st.seats[emptyIdx] = makeSeatObj(myId, myName, myBankroll);
+        }
+        if (st.phase === "result" && (now - (st.resultAt || st.updatedAt || 0) >= 5000)) {
+          resetToBetting(myTableId, st);
+        } else {
+          publishState(myTableId, st);
+        }
+        return;
+      }
+
+      if (!isMeHost()) return;
 
       if (st.phase === "result" && (now - (st.resultAt || st.updatedAt || 0) >= 5200)) {
         resetToBetting(myTableId, st);
@@ -1406,7 +1421,7 @@
     document.getElementById("btnNextRound").addEventListener("click", () => {
       sendAction({ type: "next_round" });
       const st = knownTables[myTableId];
-      if (st && isMeHost() && st.phase === "result") {
+      if (st && st.phase === "result" && (isMeHost() || !getHostId(st))) {
         resetToBetting(myTableId, st);
       }
     });
