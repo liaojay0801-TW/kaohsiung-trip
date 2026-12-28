@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEON VEGAS 21｜極致聲光 21點撲克大戰</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Noto+Sans+TC:wght@500;700;900&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --gold: #ffd700;
+      --gold-deep: #b8860b;
+      --neon-cyan: #00f5d4;
+      --neon-pink: #ff2a85;
+      --neon-purple: #9b5de5;
+      --felt-1: #0b3b2e;
+      --felt-2: #041d17;
+      --bg-dark: #05070c;
+      --danger: #ff3b3b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 25%, #112233 0%, #06080f 65%, #020306 100%);
+      color: #fff;
+      font-family: 'Noto Sans TC', sans-serif;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    /* Ambient Animated Background Glow */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(600px circle at 15% 20%, rgba(0, 245, 212, 0.08), transparent 60%),
+        radial-gradient(600px circle at 85% 80%, rgba(255, 42, 133, 0.09), transparent 60%),
+        radial-gradient(800px circle at 50% 50%, rgba(255, 215, 0, 0.05), transparent 70%);
+      animation: ambientPulse 8s ease-in-out infinite alternate;
+    }
+    @keyframes ambientPulse {
+      0% { opacity: 0.7; transform: scale(1); }
+      100% { opacity: 1; transform: scale(1.06); }
+    }
+
+    /* Fullscreen Particle Canvas */
+    #fxCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* Screen Shake */
+    .shake {
+      animation: screenShake 0.45s cubic-bezier(.36,.07,.19,.97) both;
+    }
+    @keyframes screenShake {
+      10%, 90% { transform: translate3d(-3px, 2px, 0); }
+      20%, 80% { transform: translate3d(5px, -3px, 0); }
+      30%, 50%, 70% { transform: translate3d(-7px, 4px, 0); }
+      40%, 60% { transform: translate3d(7px, -2px, 0); }
+    }
+
+    /* Top HUD */
+    .hud {
+      width: 100%;
+      max-width: 1120px;
+      padding: 14px 20px 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 10;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-title {
+      font-family: 'Orbitron', 'Cinzel', sans-serif;
+      font-size: clamp(20px, 3vw, 28px);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      background: linear-gradient(90deg, #ffd700, #fff4b8, #00f5d4, #ffd700);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: shineText 4s linear infinite;
+      text-shadow: 0 0 24px rgba(255, 215, 0, 0.35);
+    }
+    @keyframes shineText {
+      to { background-position: 200% center; }
+    }
+
+    .hud-stats {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .stat-pill {
+      background: rgba(15, 22, 34, 0.8);
+      border: 1px solid rgba(255, 215, 0, 0.35);
+      box-shadow: 0 0 18px rgba(255, 215, 0, 0.12), inset 0 0 10px rgba(255, 255, 255, 0.04);
+      padding: 7px 14px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .stat-pill .val {
+      font-family: 'Orbitron', sans-serif;
+      color: var(--gold);
+      font-size: 16px;
+    }
+    .streak-pill {
+      border-color: rgba(255, 42, 133, 0.5);
+      box-shadow: 0 0 18px rgba(255, 42, 133, 0.2);
+      display: none;
+    }
+    .streak-pill.show { display: flex; animation: popIn 0.3s ease; }
+    .streak-pill .val { color: var(--neon-pink); }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      padding: 8px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+      transition: all 0.18s ease;
+    }
+    .icon-btn:hover { background: rgba(255, 255, 255, 0.18); transform: translateY(-1px); }
+
+    /* Casino Table */
+    .table-wrap {
+      width: calc(100% - 24px);
+      max-width: 1100px;
+      margin: 6px auto 16px;
+      position: relative;
+      z-index: 10;
+    }
+    .casino-table {
+      background:
+        radial-gradient(ellipse at 50% 45%, #115e48 0%, #093529 55%, #041a14 100%);
+      border: 8px solid #2b1d12;
+      outline: 3px solid rgba(255, 215, 0, 0.55);
+      border-radius: 180px / 90px;
+      padding: 26px 28px 28px;
+      min-height: 540px;
+      box-shadow:
+        0 25px 70px rgba(0, 0, 0, 0.85),
+        0 0 50px rgba(0, 245, 212, 0.15),
+        inset 0 0 80px rgba(0, 0, 0, 0.65);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      transition: box-shadow 0.4s ease;
+    }
+    .casino-table.hot-streak {
+      box-shadow:
+        0 25px 80px rgba(0, 0, 0, 0.9),
+        0 0 70px rgba(255, 42, 133, 0.4),
+        inset 0 0 80px rgba(255, 42, 133, 0.18);
+    }
+
+    /* Gold Arc Inscription */
+    .table-arc {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      pointer-events: none;
+      opacity: 0.18;
+      width: 90%;
+    }
+    .table-arc h2 {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(18px, 3vw, 28px);
+      letter-spacing: 0.25em;
+      color: var(--gold);
+    }
+    .table-arc p {
+      font-size: 12px;
+      letter-spacing: 0.35em;
+      color: #fff;
+      margin-top: 4px;
+    }
+
+    /* Deck Shoe */
+    .shoe {
+      position: absolute;
+      top: 22px;
+      right: 48px;
+      width: 58px;
+      height: 82px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #1b2838, #0d131a);
+      border: 2px solid var(--gold);
+      box-shadow: -4px 4px 0 #b8860b, -8px 8px 0 #5c4305, 0 10px 25px rgba(0,0,0,0.7);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11px;
+      color: var(--gold);
+      z-index: 5;
+    }
+
+    /* Hand Zones */
+    .zone {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      z-index: 5;
+      min-height: 168px;
+    }
+    .zone-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .zone-label {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: rgba(255, 255, 255, 0.78);
+      text-transform: uppercase;
+    }
+    .score-badge {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 15px;
+      font-weight: 800;
+      padding: 3px 12px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.65);
+      border: 1.5px solid rgba(255, 255, 255, 0.3);
+      min-width: 46px;
+      text-align: center;
+      transition: all 0.25s ease;
+    }
+    .score-badge.bj {
+      background: linear-gradient(135deg, #ffd700, #ff8c00);
+      color: #000;
+      border-color: #fff;
+      box-shadow: 0 0 22px rgba(255, 215, 0, 0.9);
+      transform: scale(1.12);
+    }
+    .score-badge.bust {
+      background: var(--danger);
+      color: #fff;
+      border-color: #ffb3b3;
+      box-shadow: 0 0 20px rgba(255, 59, 59, 0.85);
+    }
+
+    .cards-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 132px;
+      perspective: 1000px;
+    }
+
+    /* Playing Cards */
+    .card {
+      width: 92px;
+      height: 130px;
+      margin-left: -26px;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), margin 0.25s ease;
+      animation: dealCard 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .card:first-child { margin-left: 0; }
+    .card:hover { transform: translateY(-10px) scale(1.04); z-index: 20; }
+    .card.flipped { transform: rotateY(180deg); }
+    .card.flipped:hover { transform: rotateY(180deg) translateY(-10px) scale(1.04); }
+
+    @keyframes dealCard {
+      0% {
+        opacity: 0;
+        transform: translate(160px, -160px) scale(0.4) rotate(25deg);
+      }
+      100% {
+        opacity: 1;
+        transform: translate(0, 0) scale(1) rotate(0deg);
+      }
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      border-radius: 11px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+    }
+
+    .card-front {
+      background: linear-gradient(160deg, #ffffff 0%, #f1f3f6 100%);
+      color: #111;
+      border: 2px solid #e2e6ec;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 7px 9px;
+      position: relative;
+      overflow: hidden;
+    }
+    .card-front.red { color: #d91e36; }
+    .card-front.ace-glow {
+      border: 2px solid var(--gold);
+      box-shadow: 0 0 24px rgba(255, 215, 0, 0.65), inset 0 0 18px rgba(255, 215, 0, 0.25);
+    }
+    .card-front::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(125deg, transparent 35%, rgba(255,255,255,0.65) 50%, transparent 65%);
+      transform: translateX(-120%);
+      animation: cardSheen 3.5s infinite;
+      pointer-events: none;
+    }
+    @keyframes cardSheen {
+      0%, 70% { transform: translateX(-120%); }
+      100% { transform: translateX(120%); }
+    }
+
+    .corner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1;
+      font-weight: 900;
+      font-size: 17px;
+      width: 20px;
+    }
+    .corner.bottom {
+      align-self: flex-end;
+      transform: rotate(180deg);
+    }
+    .center-suit {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 38px;
+      filter: drop-shadow(0 2px 3px rgba(0,0,0,0.12));
+    }
+
+    .card-back {
+      transform: rotateY(180deg);
+      background:
+        repeating-linear-gradient(45deg, #10192b 0px, #10192b 6px, #16243d 6px, #16243d 12px);
+      border: 3px solid var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .card-back::before {
+      content: "♠";
+      font-size: 32px;
+      color: var(--gold);
+      text-shadow: 0 0 14px rgba(255, 215, 0, 0.8);
+      border: 2px solid rgba(255, 215, 0, 0.6);
+      border-radius: 50%;
+      width: 52px;
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Center Bet & Result Banner */
+    .center-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      z-index: 15;
+      min-height: 84px;
+    }
+    .bet-pot {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 22px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.55);
+      border: 2px dashed rgba(255, 215, 0, 0.65);
+      box-shadow: 0 0 24px rgba(255, 215, 0, 0.18);
+      font-weight: 800;
+    }
+    .bet-pot span {
+      font-family: 'Orbitron', sans-serif;
+      color: var(--gold);
+      font-size: 22px;
+    }
+
+    .result-banner {
+      display: none;
+      padding: 10px 30px;
+      border-radius: 14px;
+      font-family: 'Orbitron', 'Noto Sans TC', sans-serif;
+      font-size: clamp(20px, 3.4vw, 32px);
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-align: center;
+      animation: bannerBoom 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+    .result-banner.show { display: block; }
+    .result-banner.win {
+      background: linear-gradient(135deg, rgba(255,215,0,0.95), rgba(255,140,0,0.95));
+      color: #000;
+      box-shadow: 0 0 45px rgba(255, 215, 0, 0.95);
+    }
+    .result-banner.bj {
+      background: linear-gradient(135deg, #ffd700, #ff2a85, #00f5d4);
+      color: #fff;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.7);
+      box-shadow: 0 0 60px rgba(255, 42, 133, 0.95);
+    }
+    .result-banner.lose {
+      background: linear-gradient(135deg, #b80f0a, #ff3b3b);
+      color: #fff;
+      box-shadow: 0 0 40px rgba(255, 59, 59, 0.85);
+    }
+    .result-banner.push {
+      background: linear-gradient(135deg, #00b4d8, #0077b6);
+      color: #fff;
+      box-shadow: 0 0 35px rgba(0, 245, 212, 0.7);
+    }
+    @keyframes bannerBoom {
+      0% { opacity: 0; transform: scale(0.3) rotate(-6deg); }
+      70% { opacity: 1; transform: scale(1.1) rotate(1deg); }
+      100% { opacity: 1; transform: scale(1) rotate(0deg); }
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.6); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* Controls Dock */
+    .controls-dock {
+      width: 100%;
+      max-width: 1000px;
+      padding: 0 16px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      z-index: 10;
+    }
+
+    .chips-rack {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+    .chip {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: 4px dashed rgba(255, 255, 255, 0.85);
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+      font-size: 13px;
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 18px rgba(0,0,0,0.6), inset 0 0 12px rgba(255,255,255,0.25);
+      transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+    }
+    .chip:hover:not(:disabled) {
+      transform: translateY(-6px) scale(1.08);
+      box-shadow: 0 14px 28px rgba(0,0,0,0.7), 0 0 22px rgba(255,215,0,0.5);
+    }
+    .chip:active:not(:disabled) { transform: scale(0.95); }
+    .chip:disabled { opacity: 0.35; cursor: not-allowed; }
+    .chip.c10 { background: radial-gradient(circle, #00b4d8, #023e8a); }
+    .chip.c50 { background: radial-gradient(circle, #ff4d6d, #a4133c); }
+    .chip.c100 { background: radial-gradient(circle, #2ec4b6, #0b525b); }
+    .chip.c500 { background: radial-gradient(circle, #9b5de5, #480ca8); }
+    .chip.allin {
+      background: radial-gradient(circle, #ffd700, #d97706);
+      color: #000;
+      border-color: #000;
+      font-size: 11px;
+    }
+
+    .action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+    .act-btn {
+      border: none;
+      padding: 13px 26px;
+      border-radius: 14px;
+      font-family: 'Noto Sans TC', 'Orbitron', sans-serif;
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+      letter-spacing: 0.04em;
+      transition: all 0.18s ease;
+      box-shadow: 0 8px 22px rgba(0,0,0,0.5);
+    }
+    .act-btn:hover:not(:disabled) { transform: translateY(-3px); filter: brightness(1.12); }
+    .act-btn:active:not(:disabled) { transform: scale(0.96); }
+    .act-btn:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+
+    .btn-deal {
+      background: linear-gradient(135deg, #ffd700, #ff8c00);
+      color: #000;
+      box-shadow: 0 0 28px rgba(255, 215, 0, 0.55);
+    }
+    .btn-hit {
+      background: linear-gradient(135deg, #00f5d4, #00bbf9);
+      color: #001820;
+      box-shadow: 0 0 24px rgba(0, 245, 212, 0.45);
+    }
+    .btn-stand {
+      background: linear-gradient(135deg, #ff2a85, #b5179e);
+      color: #fff;
+      box-shadow: 0 0 24px rgba(255, 42, 133, 0.45);
+    }
+    .btn-double {
+      background: linear-gradient(135deg, #9b5de5, #560bad);
+      color: #fff;
+    }
+    .btn-soft {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.22);
+      padding: 11px 18px;
+      font-size: 14px;
+    }
+
+    @media (max-width: 720px) {
+      .casino-table {
+        border-radius: 36px;
+        padding: 20px 12px;
+        min-height: 470px;
+      }
+      .shoe { display: none; }
+      .card { width: 72px; height: 104px; margin-left: -20px; }
+      .center-suit { font-size: 28px; }
+      .corner { font-size: 14px; }
+      .chip { width: 54px; height: 54px; font-size: 12px; }
+      .act-btn { padding: 11px 18px; font-size: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-bg"></div>
+  <canvas id="fxCanvas"></canvas>
+
+  <header class="hud">
+    <div class="brand">
+      <div class="brand-title">NEON VEGAS 21</div>
+    </div>
+    <div class="hud-stats">
+      <div class="stat-pill">💰 籌碼 <span class="val" id="bankrollVal">$2,000</span></div>
+      <div class="stat-pill streak-pill" id="streakPill">🔥 連勝 <span class="val" id="streakVal">0</span></div>
+      <button class="icon-btn" id="soundToggle">🔊 音效：開</button>
+      <button class="icon-btn" id="rescueBtn" style="display:none; border-color:#ffd700; color:#ffd700;">🎁 領取救濟金 $1,000</button>
+    </div>
+  </header>
+
+  <main class="table-wrap" id="tableWrap">
+    <div class="casino-table" id="casinoTable">
+      <div class="shoe">
+        <span>DECK</span>
+        <strong id="shoeCount">312</strong>
+      </div>
+
+      <div class="table-arc">
+        <h2>BLACKJACK PAYS 3 TO 2</h2>
+        <p>DEALER MUST STAND ON 17 • NEON EDITION</p>
+      </div>
+
+      <!-- Dealer Zone -->
+      <section class="zone">
+        <div class="zone-header">
+          <span class="zone-label">DEALER 莊家</span>
+          <span class="score-badge" id="dealerScore">-</span>
+        </div>
+        <div class="cards-row" id="dealerCards"></div>
+      </section>
+
+      <!-- Center Pot & Result -->
+      <section class="center-stage">
+        <div class="bet-pot">下注籌碼 <span id="betVal">$0</span></div>
+        <div class="result-banner" id="resultBanner"></div>
+      </section>
+
+      <!-- Player Zone -->
+      <section class="zone">
+        <div class="cards-row" id="playerCards"></div>
+        <div class="zone-header">
+          <span class="zone-label">PLAYER 玩家</span>
+          <span class="score-badge" id="playerScore">-</span>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <section class="controls-dock">
+    <div class="chips-rack" id="chipsRack">
+      <button class="chip c10" data-amt="10">$10</button>
+      <button class="chip c50" data-amt="50">$50</button>
+      <button class="chip c100" data-amt="100">$100</button>
+      <button class="chip c500" data-amt="500">$500</button>
+      <button class="chip allin" id="btnAllIn">ALL IN</button>
+    </div>
+
+    <div class="action-bar" id="betActions">
+      <button class="act-btn btn-soft" id="btnClear">清除下注</button>
+      <button class="act-btn btn-soft" id="btnRebet">重複上局</button>
+      <button class="act-btn btn-deal" id="btnDeal" disabled>⚡ 發牌開局</button>
+    </div>
+
+    <div class="action-bar" id="playActions" style="display:none;">
+      <button class="act-btn btn-hit" id="btnHit">🃏 要牌 (HIT)</button>
+      <button class="act-btn btn-stand" id="btnStand">🛑 停牌 (STAND)</button>
+      <button class="act-btn btn-double" id="btnDouble">💎 雙倍下注 (2X)</button>
+    </div>
+  </section>
+
+  <script>
+    // ====== Web Audio Synthesizer (Zero External Files) ======
+    let soundOn = true;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let actx = null;
+
+    function ensureAudio() {
+      if (!actx && AudioCtx) actx = new AudioCtx();
+      if (actx && actx.state === "suspended") actx.resume();
+    }
+
+    function playTone(freq, type, dur, vol = 0.12, delay = 0) {
+      if (!soundOn) return;
+      ensureAudio();
+      if (!actx) return;
+      const now = actx.currentTime + delay;
+      const osc = actx.createOscillator();
+      const gain = actx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(actx.destination);
+      osc.start(now);
+      osc.stop(now + dur);
+    }
+
+    const sfx = {
+      chip: () => { playTone(1400, "sine", 0.07, 0.1); playTone(2100, "triangle", 0.06, 0.08, 0.02); },
+      card: () => { playTone(320, "triangle", 0.09, 0.11); playTone(520, "sine", 0.06, 0.06, 0.03); },
+      win: () => { [523, 659, 784, 1046].forEach((f, i) => playTone(f, "triangle", 0.25, 0.14, i * 0.07)); },
+      bj: () => { [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => playTone(f, "sawtooth", 0.35, 0.1, i * 0.06)); },
+      bust: () => { playTone(190, "sawtooth", 0.25, 0.14); playTone(130, "sawtooth", 0.4, 0.14, 0.14); },
+      push: () => { playTone(440, "sine", 0.18, 0.1); playTone(440, "sine", 0.22, 0.1, 0.14); }
+    };
+
+    // ====== Particle FX Engine ======
+    const canvas = document.getElementById("fxCanvas");
+    const ctx = canvas.getContext("2d");
+    let particles = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function spawnBurst(x, y, colors, count = 80, speed = 12) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const spd = (Math.random() * 0.75 + 0.25) * speed;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * spd,
+          vy: Math.sin(angle) * spd - 3,
+          size: Math.random() * 6 + 3,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          alpha: 1,
+          gravity: 0.26,
+          spin: (Math.random() - 0.5) * 0.25,
+          rot: Math.random() * Math.PI
+        });
+      }
+    }
+
+    function animateParticles() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles = particles.filter(p => p.alpha > 0.02);
+      for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += p.gravity;
+        p.rot += p.spin;
+        p.alpha -= 0.014;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 10;
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+        ctx.restore();
+      }
+      requestAnimationFrame(animateParticles);
+    }
+    animateParticles();
+
+    function triggerShake() {
+      const el = document.getElementById("tableWrap");
+      el.classList.remove("shake");
+      void el.offsetWidth;
+      el.classList.add("shake");
+    }
+
+    // ====== Blackjack Game State ======
+    const SUITS = [
+      { sym: "♠", red: false },
+      { sym: "♥", red: true },
+      { sym: "♦", red: true },
+      { sym: "♣", red: false }
+    ];
+    const RANKS = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
+
+    let shoe = [];
+    let bankroll = 2000;
+    let currentBet = 0;
+    let lastBet = 100;
+    let streak = 0;
+    let playerHand = [];
+    let dealerHand = [];
+    let inRound = false;
+    let hideHole = true;
+
+    function buildShoe() {
+      shoe = [];
+      for (let d = 0; d < 6; d++) {
+        for (const s of SUITS) {
+          for (const r of RANKS) {
+            shoe.push({ rank: r, suit: s.sym, red: s.red });
+          }
+        }
+      }
+      for (let i = shoe.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shoe[i], shoe[j]] = [shoe[j], shoe[i]];
+      }
+      updateShoeUI();
+    }
+
+    function drawCard() {
+      if (shoe.length < 30) buildShoe();
+      const c = shoe.pop();
+      updateShoeUI();
+      sfx.card();
+      return c;
+    }
+
+    function handValue(hand) {
+      let total = 0;
+      let aces = 0;
+      for (const c of hand) {
+        if (c.rank === "A") { total += 11; aces++; }
+        else if (["K","Q","J"].includes(c.rank)) total += 10;
+        else total += parseInt(c.rank, 10);
+      }
+      while (total > 21 && aces > 0) {
+        total -= 10;
+        aces--;
+      }
+      return total;
+    }
+
+    function createCardEl(card, flipped = false) {
+      const el = document.createElement("div");
+      el.className = "card" + (flipped ? " flipped" : "");
+      const isAceOrFace = ["A","K","Q","J"].includes(card.rank);
+      el.innerHTML = `
+        <div class="card-face card-front ${card.red ? "red" : ""} ${isAceOrFace ? "ace-glow" : ""}">
+          <div class="corner"><span>${card.rank}</span><span>${card.suit}</span></div>
+          <div class="center-suit">${card.suit}</div>
+          <div class="corner bottom"><span>${card.rank}</span><span>${card.suit}</span></div>
+        </div>
+        <div class="card-face card-back"></div>
+      `;
+      return el;
+    }
+
+    function updateShoeUI() {
+      document.getElementById("shoeCount").textContent = shoe.length;
+    }
+
+    function updateHUD() {
+      document.getElementById("bankrollVal").textContent = `$${bankroll.toLocaleString()}`;
+      document.getElementById("betVal").textContent = `$${currentBet.toLocaleString()}`;
+      document.getElementById("btnDeal").disabled = currentBet <= 0 || inRound;
+
+      const streakPill = document.getElementById("streakPill");
+      const table = document.getElementById("casinoTable");
+      if (streak >= 2) {
+        streakPill.classList.add("show");
+        document.getElementById("streakVal").textContent = streak;
+        table.classList.add("hot-streak");
+      } else {
+        streakPill.classList.remove("show");
+        table.classList.remove("hot-streak");
+      }
+
+      document.getElementById("rescueBtn").style.display = (bankroll === 0 && currentBet === 0 && !inRound) ? "inline-block" : "none";
+
+      document.querySelectorAll(".chip[data-amt]").forEach(btn => {
+        btn.disabled = inRound || bankroll < parseInt(btn.dataset.amt, 10);
+      });
+      document.getElementById("btnAllIn").disabled = inRound || bankroll <= 0;
+      document.getElementById("btnRebet").disabled = inRound || lastBet <= 0 || bankroll < lastBet;
+      document.getElementById("btnClear").disabled = inRound || currentBet <= 0;
+    }
+
+    function renderHands() {
+      const dEl = document.getElementById("dealerCards");
+      const pEl = document.getElementById("playerCards");
+      dEl.innerHTML = "";
+      pEl.innerHTML = "";
+
+      dealerHand.forEach((c, idx) => dEl.appendChild(createCardEl(c, hideHole && idx === 1)));
+      playerHand.forEach(c => pEl.appendChild(createCardEl(c, false)));
+
+      const pVal = playerHand.length ? handValue(playerHand) : "-";
+      const pBadge = document.getElementById("playerScore");
+      pBadge.textContent = pVal;
+      pBadge.className = "score-badge" + (pVal === 21 ? " bj" : pVal > 21 ? " bust" : "");
+
+      const dBadge = document.getElementById("dealerScore");
+      if (!dealerHand.length) {
+        dBadge.textContent = "-";
+        dBadge.className = "score-badge";
+      } else if (hideHole) {
+        dBadge.textContent = handValue([dealerHand[0]]) + " + ?";
+        dBadge.className = "score-badge";
+      } else {
+        const dVal = handValue(dealerHand);
+        dBadge.textContent = dVal;
+        dBadge.className = "score-badge" + (dVal === 21 ? " bj" : dVal > 21 ? " bust" : "");
+      }
+    }
+
+    function showBanner(text, type) {
+      const b = document.getElementById("resultBanner");
+      b.textContent = text;
+      b.className = `result-banner show ${type}`;
+    }
+
+    function hideBanner() {
+      document.getElementById("resultBanner").className = "result-banner";
+    }
+
+    function setPlayMode(playing) {
+      document.getElementById("betActions").style.display = playing ? "none" : "flex";
+      document.getElementById("chipsRack").style.display = playing ? "none" : "flex";
+      document.getElementById("playActions").style.display = playing ? "flex" : "none";
+      if (playing) {
+        document.getElementById("btnDouble").disabled = !(playerHand.length === 2 && bankroll >= currentBet);
+      }
+    }
+
+    // ====== Game Flow ======
+    function addBet(amt) {
+      if (inRound || bankroll < amt) return;
+      bankroll -= amt;
+      currentBet += amt;
+      sfx.chip();
+      updateHUD();
+    }
+
+    function clearBet() {
+      if (inRound || currentBet <= 0) return;
+      bankroll += currentBet;
+      currentBet = 0;
+      sfx.chip();
+      updateHUD();
+    }
+
+    async function startRound() {
+      if (currentBet <= 0 || inRound) return;
+      inRound = true;
+      lastBet = currentBet;
+      hideHole = true;
+      hideBanner();
+      playerHand = [];
+      dealerHand = [];
+      updateHUD();
+      setPlayMode(true);
+
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      playerHand.push(drawCard()); renderHands(); await wait(240);
+      dealerHand.push(drawCard()); renderHands(); await wait(240);
+      playerHand.push(drawCard()); renderHands(); await wait(240);
+      dealerHand.push(drawCard()); renderHands();
+
+      document.getElementById("btnDouble").disabled = !(bankroll >= currentBet);
+
+      // Check immediate Blackjack
+      const pBJ = handValue(playerHand) === 21;
+      const dBJ = handValue(dealerHand) === 21;
+      if (pBJ || dBJ) {
+        await wait(450);
+        hideHole = false;
+        renderHands();
+        if (pBJ && dBJ) finishRound("push", "🤝 雙方 BLACKJACK！平手退還");
+        else if (pBJ) finishRound("bj", `⚡ BLACKJACK！狂贏 $${Math.floor(currentBet * 2.5)}`);
+        else finishRound("lose", "💀 莊家 BLACKJACK！");
+      }
+    }
+
+    async function hit() {
+      if (!inRound) return;
+      playerHand.push(drawCard());
+      renderHands();
+      document.getElementById("btnDouble").disabled = true;
+
+      const val = handValue(playerHand);
+      if (val > 21) {
+        hideHole = false;
+        renderHands();
+        finishRound("lose", "💥 爆牌 BUST！");
+      } else if (val === 21) {
+        await stand();
+      }
+    }
+
+    async function stand() {
+      if (!inRound) return;
+      document.getElementById("btnHit").disabled = true;
+      document.getElementById("btnStand").disabled = true;
+      document.getElementById("btnDouble").disabled = true;
+
+      hideHole = false;
+      renderHands();
+
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      while (handValue(dealerHand) < 17) {
+        await wait(520);
+        dealerHand.push(drawCard());
+        renderHands();
+      }
+
+      await wait(300);
+      const pVal = handValue(playerHand);
+      const dVal = handValue(dealerHand);
+
+      if (dVal > 21) finishRound("win", `🔥 莊家爆牌！贏得 $${currentBet * 2}`);
+      else if (pVal > dVal) finishRound("win", `🏆 勝利！贏得 $${currentBet * 2}`);
+      else if (pVal < dVal) finishRound("lose", "😈 莊家點數較大");
+      else finishRound("push", "🤝 平手 PUSH！退還籌碼");
+    }
+
+    async function doubleDown() {
+      if (!inRound || playerHand.length !== 2 || bankroll < currentBet) return;
+      bankroll -= currentBet;
+      currentBet *= 2;
+      sfx.chip();
+      updateHUD();
+
+      playerHand.push(drawCard());
+      renderHands();
+      if (handValue(playerHand) > 21) {
+        hideHole = false;
+        renderHands();
+        finishRound("lose", "💥 雙倍爆牌 BUST！");
+      } else {
+        await stand();
+      }
+    }
+
+    function finishRound(outcome, msg) {
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight / 2;
+
+      if (outcome === "bj") {
+        bankroll += Math.floor(currentBet * 2.5);
+        streak++;
+        sfx.bj();
+        triggerShake();
+        spawnBurst(cx, cy, ["#ffd700", "#ff2a85", "#00f5d4", "#ffffff"], 150, 16);
+      } else if (outcome === "win") {
+        bankroll += currentBet * 2;
+        streak++;
+        sfx.win();
+        spawnBurst(cx, cy, ["#ffd700", "#00f5d4", "#38b000", "#ffffff"], 95, 13);
+      } else if (outcome === "push") {
+        bankroll += currentBet;
+        sfx.push();
+        spawnBurst(cx, cy, ["#00b4d8", "#90e0ef", "#ffffff"], 45, 9);
+      } else {
+        streak = 0;
+        sfx.bust();
+        triggerShake();
+        spawnBurst(cx, cy, ["#ff3b3b", "#ff8800", "#550000"], 65, 11);
+      }
+
+      showBanner(msg, outcome);
+      currentBet = 0;
+      inRound = false;
+      document.getElementById("btnHit").disabled = false;
+      document.getElementById("btnStand").disabled = false;
+      setPlayMode(false);
+      updateHUD();
+    }
+
+    // ====== Event Bindings ======
+    document.querySelectorAll(".chip[data-amt]").forEach(btn => {
+      btn.addEventListener("click", () => addBet(parseInt(btn.dataset.amt, 10)));
+    });
+    document.getElementById("btnAllIn").addEventListener("click", () => addBet(bankroll));
+    document.getElementById("btnClear").addEventListener("click", clearBet);
+    document.getElementById("btnRebet").addEventListener("click", () => {
+      clearBet();
+      if (bankroll >= lastBet) addBet(lastBet);
+    });
+    document.getElementById("btnDeal").addEventListener("click", startRound);
+    document.getElementById("btnHit").addEventListener("click", hit);
+    document.getElementById("btnStand").addEventListener("click", stand);
+    document.getElementById("btnDouble").addEventListener("click", doubleDown);
+
+    document.getElementById("soundToggle").addEventListener("click", (e) => {
+      soundOn = !soundOn;
+      e.target.textContent = soundOn ? "🔊 音效：開" : "🔇 音效：關";
+    });
+    document.getElementById("rescueBtn").addEventListener("click", () => {
+      bankroll = 1000;
+      sfx.win();
+      updateHUD();
+    });
+
+    buildShoe();
+    updateHUD();
+  </script>
+</body>
+</html>
