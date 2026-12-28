@@ -3,20 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NEON VEGAS 21｜極致聲光 21點撲克大戰</title>
+  <title>NEON VEGAS 21｜多人連線 21點撲克大戰</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Noto+Sans+TC:wght@500;700;900&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <style>
     :root {
       --gold: #ffd700;
-      --gold-deep: #b8860b;
       --neon-cyan: #00f5d4;
       --neon-pink: #ff2a85;
       --neon-purple: #9b5de5;
-      --felt-1: #0b3b2e;
-      --felt-2: #041d17;
-      --bg-dark: #05070c;
       --danger: #ff3b3b;
     }
 
@@ -31,11 +28,9 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
       position: relative;
     }
 
-    /* Ambient Animated Background Glow */
     .ambient-bg {
       position: fixed;
       inset: 0;
@@ -49,10 +44,9 @@
     }
     @keyframes ambientPulse {
       0% { opacity: 0.7; transform: scale(1); }
-      100% { opacity: 1; transform: scale(1.06); }
+      100% { opacity: 1; transform: scale(1.05); }
     }
 
-    /* Fullscreen Particle Canvas */
     #fxCanvas {
       position: fixed;
       inset: 0;
@@ -62,10 +56,7 @@
       z-index: 999;
     }
 
-    /* Screen Shake */
-    .shake {
-      animation: screenShake 0.45s cubic-bezier(.36,.07,.19,.97) both;
-    }
+    .shake { animation: screenShake 0.45s cubic-bezier(.36,.07,.19,.97) both; }
     @keyframes screenShake {
       10%, 90% { transform: translate3d(-3px, 2px, 0); }
       20%, 80% { transform: translate3d(5px, -3px, 0); }
@@ -73,16 +64,92 @@
       40%, 60% { transform: translate3d(7px, -2px, 0); }
     }
 
+    /* Name Join Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 6, 12, 0.88);
+      backdrop-filter: blur(12px);
+      z-index: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      background: linear-gradient(155deg, #10192b, #080d17);
+      border: 2px solid rgba(255, 215, 0, 0.55);
+      border-radius: 24px;
+      padding: 32px 28px;
+      box-shadow: 0 0 60px rgba(0, 245, 212, 0.2), 0 24px 60px rgba(0,0,0,0.85);
+      text-align: center;
+    }
+    .modal-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 28px;
+      font-weight: 900;
+      background: linear-gradient(90deg, #ffd700, #fff4b8, #00f5d4);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    .modal-sub {
+      color: #a9b7c6;
+      font-size: 14px;
+      margin-bottom: 22px;
+      line-height: 1.6;
+    }
+    .name-input {
+      width: 100%;
+      padding: 14px 18px;
+      border-radius: 14px;
+      border: 2px solid rgba(0, 245, 212, 0.45);
+      background: rgba(0, 0, 0, 0.55);
+      color: #fff;
+      font-size: 17px;
+      font-weight: 700;
+      text-align: center;
+      outline: none;
+      margin-bottom: 16px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .name-input:focus {
+      border-color: var(--gold);
+      box-shadow: 0 0 20px rgba(255, 215, 0, 0.3);
+    }
+    .join-btn {
+      width: 100%;
+      padding: 14px 20px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #ffd700, #ff8c00);
+      color: #000;
+      font-size: 17px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 0 28px rgba(255, 215, 0, 0.45);
+      transition: transform 0.16s ease, filter 0.16s ease;
+    }
+    .join-btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
+    .join-btn:disabled { opacity: 0.5; cursor: wait; }
+    .conn-hint {
+      margin-top: 12px;
+      font-size: 12.5px;
+      color: #7d8da1;
+    }
+
     /* Top HUD */
     .hud {
       width: 100%;
-      max-width: 1120px;
-      padding: 14px 20px 8px;
+      max-width: 1280px;
+      padding: 12px 20px 6px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       z-index: 10;
     }
     .brand {
@@ -91,108 +158,122 @@
       gap: 12px;
     }
     .brand-title {
-      font-family: 'Orbitron', 'Cinzel', sans-serif;
-      font-size: clamp(20px, 3vw, 28px);
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(18px, 2.5vw, 24px);
       font-weight: 900;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.06em;
       background: linear-gradient(90deg, #ffd700, #fff4b8, #00f5d4, #ffd700);
       background-size: 200% auto;
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       animation: shineText 4s linear infinite;
-      text-shadow: 0 0 24px rgba(255, 215, 0, 0.35);
     }
-    @keyframes shineText {
-      to { background-position: 200% center; }
+    @keyframes shineText { to { background-position: 200% center; } }
+
+    .table-badge {
+      background: rgba(0, 245, 212, 0.14);
+      border: 1px solid rgba(0, 245, 212, 0.5);
+      color: var(--neon-cyan);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
     }
 
     .hud-stats {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
     }
     .stat-pill {
-      background: rgba(15, 22, 34, 0.8);
+      background: rgba(15, 22, 34, 0.85);
       border: 1px solid rgba(255, 215, 0, 0.35);
-      box-shadow: 0 0 18px rgba(255, 215, 0, 0.12), inset 0 0 10px rgba(255, 255, 255, 0.04);
-      padding: 7px 14px;
+      padding: 6px 13px;
       border-radius: 999px;
       display: flex;
       align-items: center;
-      gap: 8px;
-      font-size: 14px;
+      gap: 7px;
+      font-size: 13.5px;
       font-weight: 700;
     }
     .stat-pill .val {
       font-family: 'Orbitron', sans-serif;
       color: var(--gold);
-      font-size: 16px;
+      font-size: 15px;
     }
-    .streak-pill {
-      border-color: rgba(255, 42, 133, 0.5);
-      box-shadow: 0 0 18px rgba(255, 42, 133, 0.2);
-      display: none;
-    }
-    .streak-pill.show { display: flex; animation: popIn 0.3s ease; }
-    .streak-pill .val { color: var(--neon-pink); }
-
     .icon-btn {
       background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       color: #fff;
-      padding: 8px 13px;
+      padding: 7px 12px;
       border-radius: 999px;
       cursor: pointer;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 700;
-      transition: all 0.18s ease;
+      transition: all 0.16s ease;
     }
-    .icon-btn:hover { background: rgba(255, 255, 255, 0.18); transform: translateY(-1px); }
+    .icon-btn:hover { background: rgba(255, 255, 255, 0.18); }
+
+    /* Lobby Tables Bar */
+    .tables-bar {
+      width: 100%;
+      max-width: 1280px;
+      padding: 0 20px 6px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      z-index: 10;
+      font-size: 12.5px;
+    }
+    .t-chip {
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.16);
+      color: #b7c5d3;
+      font-weight: 600;
+    }
+    .t-chip.mine {
+      background: rgba(255, 215, 0, 0.16);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
 
     /* Casino Table */
     .table-wrap {
       width: calc(100% - 24px);
-      max-width: 1100px;
-      margin: 6px auto 16px;
-      position: relative;
+      max-width: 1240px;
+      margin: 4px auto 12px;
       z-index: 10;
     }
     .casino-table {
-      background:
-        radial-gradient(ellipse at 50% 45%, #115e48 0%, #093529 55%, #041a14 100%);
-      border: 8px solid #2b1d12;
+      background: radial-gradient(ellipse at 50% 42%, #115e48 0%, #093529 55%, #041a14 100%);
+      border: 7px solid #2b1d12;
       outline: 3px solid rgba(255, 215, 0, 0.55);
-      border-radius: 180px / 90px;
-      padding: 26px 28px 28px;
-      min-height: 540px;
+      border-radius: 120px / 56px;
+      padding: 20px 22px 24px;
+      min-height: 520px;
       box-shadow:
         0 25px 70px rgba(0, 0, 0, 0.85),
-        0 0 50px rgba(0, 245, 212, 0.15),
+        0 0 50px rgba(0, 245, 212, 0.14),
         inset 0 0 80px rgba(0, 0, 0, 0.65);
       position: relative;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      gap: 14px;
       overflow: hidden;
-      transition: box-shadow 0.4s ease;
     }
-    .casino-table.hot-streak {
-      box-shadow:
-        0 25px 80px rgba(0, 0, 0, 0.9),
-        0 0 70px rgba(255, 42, 133, 0.4),
-        inset 0 0 80px rgba(255, 42, 133, 0.18);
-    }
-
-    /* Gold Arc Inscription */
     .table-arc {
       position: absolute;
-      top: 50%;
+      top: 40%;
       left: 50%;
       transform: translate(-50%, -50%);
       text-align: center;
       pointer-events: none;
-      opacity: 0.18;
+      opacity: 0.14;
       width: 90%;
     }
     .table-arc h2 {
@@ -201,42 +282,14 @@
       letter-spacing: 0.25em;
       color: var(--gold);
     }
-    .table-arc p {
-      font-size: 12px;
-      letter-spacing: 0.35em;
-      color: #fff;
-      margin-top: 4px;
-    }
 
-    /* Deck Shoe */
-    .shoe {
-      position: absolute;
-      top: 22px;
-      right: 48px;
-      width: 58px;
-      height: 82px;
-      border-radius: 8px;
-      background: linear-gradient(135deg, #1b2838, #0d131a);
-      border: 2px solid var(--gold);
-      box-shadow: -4px 4px 0 #b8860b, -8px 8px 0 #5c4305, 0 10px 25px rgba(0,0,0,0.7);
+    /* Dealer Zone */
+    .dealer-zone {
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      font-family: 'Orbitron', sans-serif;
-      font-size: 11px;
-      color: var(--gold);
+      gap: 8px;
       z-index: 5;
-    }
-
-    /* Hand Zones */
-    .zone {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
-      z-index: 5;
-      min-height: 168px;
     }
     .zone-header {
       display: flex;
@@ -245,274 +298,249 @@
     }
     .zone-label {
       font-size: 13px;
-      font-weight: 700;
+      font-weight: 800;
       letter-spacing: 0.12em;
-      color: rgba(255, 255, 255, 0.78);
-      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.8);
     }
     .score-badge {
       font-family: 'Orbitron', sans-serif;
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 800;
-      padding: 3px 12px;
+      padding: 2px 11px;
       border-radius: 999px;
       background: rgba(0, 0, 0, 0.65);
-      border: 1.5px solid rgba(255, 255, 255, 0.3);
-      min-width: 46px;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      min-width: 42px;
       text-align: center;
-      transition: all 0.25s ease;
     }
-    .score-badge.bj {
-      background: linear-gradient(135deg, #ffd700, #ff8c00);
-      color: #000;
-      border-color: #fff;
-      box-shadow: 0 0 22px rgba(255, 215, 0, 0.9);
-      transform: scale(1.12);
-    }
-    .score-badge.bust {
-      background: var(--danger);
-      color: #fff;
-      border-color: #ffb3b3;
-      box-shadow: 0 0 20px rgba(255, 59, 59, 0.85);
-    }
+    .score-badge.bj { background: linear-gradient(135deg, #ffd700, #ff8c00); color: #000; border-color: #fff; }
+    .score-badge.bust { background: var(--danger); color: #fff; border-color: #ffb3b3; }
 
     .cards-row {
       display: flex;
       align-items: center;
       justify-content: center;
-      min-height: 132px;
+      min-height: 112px;
       perspective: 1000px;
     }
 
-    /* Playing Cards */
+    /* Phase Status Banner */
+    .phase-bar {
+      align-self: center;
+      background: rgba(0, 0, 0, 0.6);
+      border: 1.5px solid rgba(255, 215, 0, 0.45);
+      padding: 7px 22px;
+      border-radius: 999px;
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #fff;
+      z-index: 10;
+      text-align: center;
+      box-shadow: 0 0 24px rgba(0, 0, 0, 0.5);
+    }
+    .phase-bar strong { color: var(--gold); }
+
+    /* 6-Seat Multiplayer Grid */
+    .seats-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 10px;
+      z-index: 6;
+      align-items: end;
+    }
+    .seat {
+      background: rgba(4, 15, 13, 0.62);
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      padding: 10px 8px 10px;
+      min-height: 205px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      position: relative;
+      transition: all 0.25s ease;
+    }
+    .seat.empty {
+      border-style: dashed;
+      border-color: rgba(255, 255, 255, 0.12);
+      opacity: 0.45;
+      justify-content: center;
+      font-size: 12.5px;
+      color: rgba(255, 255, 255, 0.55);
+    }
+    .seat.is-me {
+      border-color: rgba(255, 215, 0, 0.65);
+      background: rgba(15, 36, 30, 0.78);
+    }
+    .seat.active-turn {
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 28px rgba(0, 245, 212, 0.55), inset 0 0 18px rgba(0, 245, 212, 0.18);
+      transform: translateY(-6px);
+    }
+    .seat-top {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 12.5px;
+      font-weight: 800;
+    }
+    .seat-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 105px;
+    }
+    .seat.is-me .seat-name { color: var(--gold); }
+    .seat-bet {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11.5px;
+      color: var(--neon-cyan);
+      background: rgba(0,0,0,0.5);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .seat-cards {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 92px;
+      perspective: 800px;
+    }
+
+    .seat-result {
+      font-size: 11.5px;
+      font-weight: 900;
+      padding: 3px 9px;
+      border-radius: 999px;
+      text-align: center;
+    }
+    .seat-result.bj { background: linear-gradient(135deg, #ffd700, #ff2a85); color: #fff; }
+    .seat-result.win { background: #16a34a; color: #fff; }
+    .seat-result.lose { background: #dc2626; color: #fff; }
+    .seat-result.push { background: #0284c7; color: #fff; }
+    .seat-result.ready { background: rgba(0, 245, 212, 0.2); color: var(--neon-cyan); border: 1px solid var(--neon-cyan); }
+
+    /* Cards (Dealer & Seat sizes) */
     .card {
-      width: 92px;
-      height: 130px;
-      margin-left: -26px;
+      width: 78px;
+      height: 110px;
+      margin-left: -22px;
       position: relative;
       transform-style: preserve-3d;
-      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), margin 0.25s ease;
-      animation: dealCard 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+      animation: dealCard 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .seat-cards .card {
+      width: 60px;
+      height: 86px;
+      margin-left: -24px;
     }
     .card:first-child { margin-left: 0; }
-    .card:hover { transform: translateY(-10px) scale(1.04); z-index: 20; }
     .card.flipped { transform: rotateY(180deg); }
-    .card.flipped:hover { transform: rotateY(180deg) translateY(-10px) scale(1.04); }
 
     @keyframes dealCard {
-      0% {
-        opacity: 0;
-        transform: translate(160px, -160px) scale(0.4) rotate(25deg);
-      }
-      100% {
-        opacity: 1;
-        transform: translate(0, 0) scale(1) rotate(0deg);
-      }
+      0% { opacity: 0; transform: translate(80px, -90px) scale(0.45) rotate(18deg); }
+      100% { opacity: 1; transform: translate(0, 0) scale(1) rotate(0deg); }
     }
 
     .card-face {
       position: absolute;
       inset: 0;
       backface-visibility: hidden;
-      border-radius: 11px;
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+      border-radius: 8px;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
     }
-
     .card-front {
-      background: linear-gradient(160deg, #ffffff 0%, #f1f3f6 100%);
+      background: linear-gradient(160deg, #ffffff 0%, #eff2f6 100%);
       color: #111;
-      border: 2px solid #e2e6ec;
+      border: 1.5px solid #dce1e8;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 7px 9px;
+      padding: 4px 6px;
       position: relative;
       overflow: hidden;
     }
     .card-front.red { color: #d91e36; }
     .card-front.ace-glow {
       border: 2px solid var(--gold);
-      box-shadow: 0 0 24px rgba(255, 215, 0, 0.65), inset 0 0 18px rgba(255, 215, 0, 0.25);
+      box-shadow: 0 0 18px rgba(255, 215, 0, 0.65);
     }
-    .card-front::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(125deg, transparent 35%, rgba(255,255,255,0.65) 50%, transparent 65%);
-      transform: translateX(-120%);
-      animation: cardSheen 3.5s infinite;
-      pointer-events: none;
-    }
-    @keyframes cardSheen {
-      0%, 70% { transform: translateX(-120%); }
-      100% { transform: translateX(120%); }
-    }
-
     .corner {
       display: flex;
       flex-direction: column;
       align-items: center;
       line-height: 1;
       font-weight: 900;
-      font-size: 17px;
-      width: 20px;
+      font-size: 13px;
+      width: 15px;
     }
-    .corner.bottom {
-      align-self: flex-end;
-      transform: rotate(180deg);
-    }
+    .seat-cards .corner { font-size: 11px; width: 12px; }
+    .corner.bottom { align-self: flex-end; transform: rotate(180deg); }
     .center-suit {
       position: absolute;
       top: 50%;
       left: 50%;
       transform: translate(-50%, -50%);
-      font-size: 38px;
-      filter: drop-shadow(0 2px 3px rgba(0,0,0,0.12));
+      font-size: 28px;
     }
+    .seat-cards .center-suit { font-size: 22px; }
 
     .card-back {
       transform: rotateY(180deg);
-      background:
-        repeating-linear-gradient(45deg, #10192b 0px, #10192b 6px, #16243d 6px, #16243d 12px);
-      border: 3px solid var(--gold);
+      background: repeating-linear-gradient(45deg, #10192b 0px, #10192b 5px, #16243d 5px, #16243d 10px);
+      border: 2.5px solid var(--gold);
       display: flex;
       align-items: center;
       justify-content: center;
     }
-    .card-back::before {
-      content: "♠";
-      font-size: 32px;
-      color: var(--gold);
-      text-shadow: 0 0 14px rgba(255, 215, 0, 0.8);
-      border: 2px solid rgba(255, 215, 0, 0.6);
-      border-radius: 50%;
-      width: 52px;
-      height: 52px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    /* Center Bet & Result Banner */
-    .center-stage {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      z-index: 15;
-      min-height: 84px;
-    }
-    .bet-pot {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 8px 22px;
-      border-radius: 999px;
-      background: rgba(0, 0, 0, 0.55);
-      border: 2px dashed rgba(255, 215, 0, 0.65);
-      box-shadow: 0 0 24px rgba(255, 215, 0, 0.18);
-      font-weight: 800;
-    }
-    .bet-pot span {
-      font-family: 'Orbitron', sans-serif;
-      color: var(--gold);
-      font-size: 22px;
-    }
-
-    .result-banner {
-      display: none;
-      padding: 10px 30px;
-      border-radius: 14px;
-      font-family: 'Orbitron', 'Noto Sans TC', sans-serif;
-      font-size: clamp(20px, 3.4vw, 32px);
-      font-weight: 900;
-      letter-spacing: 0.06em;
-      text-align: center;
-      animation: bannerBoom 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-    }
-    .result-banner.show { display: block; }
-    .result-banner.win {
-      background: linear-gradient(135deg, rgba(255,215,0,0.95), rgba(255,140,0,0.95));
-      color: #000;
-      box-shadow: 0 0 45px rgba(255, 215, 0, 0.95);
-    }
-    .result-banner.bj {
-      background: linear-gradient(135deg, #ffd700, #ff2a85, #00f5d4);
-      color: #fff;
-      text-shadow: 0 2px 10px rgba(0,0,0,0.7);
-      box-shadow: 0 0 60px rgba(255, 42, 133, 0.95);
-    }
-    .result-banner.lose {
-      background: linear-gradient(135deg, #b80f0a, #ff3b3b);
-      color: #fff;
-      box-shadow: 0 0 40px rgba(255, 59, 59, 0.85);
-    }
-    .result-banner.push {
-      background: linear-gradient(135deg, #00b4d8, #0077b6);
-      color: #fff;
-      box-shadow: 0 0 35px rgba(0, 245, 212, 0.7);
-    }
-    @keyframes bannerBoom {
-      0% { opacity: 0; transform: scale(0.3) rotate(-6deg); }
-      70% { opacity: 1; transform: scale(1.1) rotate(1deg); }
-      100% { opacity: 1; transform: scale(1) rotate(0deg); }
-    }
-    @keyframes popIn {
-      0% { transform: scale(0.6); opacity: 0; }
-      100% { transform: scale(1); opacity: 1; }
-    }
+    .card-back::before { content: "♠"; font-size: 24px; color: var(--gold); }
 
     /* Controls Dock */
     .controls-dock {
       width: 100%;
-      max-width: 1000px;
+      max-width: 1050px;
       padding: 0 16px 24px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
       z-index: 10;
     }
-
     .chips-rack {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 12px;
+      gap: 10px;
     }
     .chip {
-      width: 64px;
-      height: 64px;
+      width: 58px;
+      height: 58px;
       border-radius: 50%;
-      border: 4px dashed rgba(255, 255, 255, 0.85);
+      border: 3.5px dashed rgba(255, 255, 255, 0.85);
       font-family: 'Orbitron', sans-serif;
       font-weight: 900;
-      font-size: 13px;
+      font-size: 12px;
       color: #fff;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 8px 18px rgba(0,0,0,0.6), inset 0 0 12px rgba(255,255,255,0.25);
-      transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.55);
+      transition: transform 0.15s ease, opacity 0.15s ease;
     }
-    .chip:hover:not(:disabled) {
-      transform: translateY(-6px) scale(1.08);
-      box-shadow: 0 14px 28px rgba(0,0,0,0.7), 0 0 22px rgba(255,215,0,0.5);
-    }
-    .chip:active:not(:disabled) { transform: scale(0.95); }
-    .chip:disabled { opacity: 0.35; cursor: not-allowed; }
+    .chip:hover:not(:disabled) { transform: translateY(-5px) scale(1.07); }
+    .chip:disabled { opacity: 0.32; cursor: not-allowed; }
     .chip.c10 { background: radial-gradient(circle, #00b4d8, #023e8a); }
     .chip.c50 { background: radial-gradient(circle, #ff4d6d, #a4133c); }
     .chip.c100 { background: radial-gradient(circle, #2ec4b6, #0b525b); }
     .chip.c500 { background: radial-gradient(circle, #9b5de5, #480ca8); }
-    .chip.allin {
-      background: radial-gradient(circle, #ffd700, #d97706);
-      color: #000;
-      border-color: #000;
-      font-size: 11px;
-    }
+    .chip.allin { background: radial-gradient(circle, #ffd700, #d97706); color: #000; border-color: #000; font-size: 10px; }
 
     .action-bar {
       display: flex;
@@ -522,59 +550,31 @@
     }
     .act-btn {
       border: none;
-      padding: 13px 26px;
-      border-radius: 14px;
+      padding: 12px 22px;
+      border-radius: 13px;
       font-family: 'Noto Sans TC', 'Orbitron', sans-serif;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 900;
       cursor: pointer;
-      letter-spacing: 0.04em;
-      transition: all 0.18s ease;
-      box-shadow: 0 8px 22px rgba(0,0,0,0.5);
+      transition: all 0.16s ease;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.5);
     }
-    .act-btn:hover:not(:disabled) { transform: translateY(-3px); filter: brightness(1.12); }
-    .act-btn:active:not(:disabled) { transform: scale(0.96); }
+    .act-btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.1); }
     .act-btn:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+    .btn-deal { background: linear-gradient(135deg, #ffd700, #ff8c00); color: #000; }
+    .btn-hit { background: linear-gradient(135deg, #00f5d4, #00bbf9); color: #001820; }
+    .btn-stand { background: linear-gradient(135deg, #ff2a85, #b5179e); color: #fff; }
+    .btn-double { background: linear-gradient(135deg, #9b5de5, #560bad); color: #fff; }
+    .btn-soft { background: rgba(255,255,255,0.12); color: #fff; border: 1px solid rgba(255,255,255,0.22); }
 
-    .btn-deal {
-      background: linear-gradient(135deg, #ffd700, #ff8c00);
-      color: #000;
-      box-shadow: 0 0 28px rgba(255, 215, 0, 0.55);
+    @media (max-width: 960px) {
+      .seats-grid { grid-template-columns: repeat(3, 1fr); }
+      .casino-table { border-radius: 36px; padding: 16px 12px; }
     }
-    .btn-hit {
-      background: linear-gradient(135deg, #00f5d4, #00bbf9);
-      color: #001820;
-      box-shadow: 0 0 24px rgba(0, 245, 212, 0.45);
-    }
-    .btn-stand {
-      background: linear-gradient(135deg, #ff2a85, #b5179e);
-      color: #fff;
-      box-shadow: 0 0 24px rgba(255, 42, 133, 0.45);
-    }
-    .btn-double {
-      background: linear-gradient(135deg, #9b5de5, #560bad);
-      color: #fff;
-    }
-    .btn-soft {
-      background: rgba(255, 255, 255, 0.12);
-      color: #fff;
-      border: 1px solid rgba(255,255,255,0.22);
-      padding: 11px 18px;
-      font-size: 14px;
-    }
-
-    @media (max-width: 720px) {
-      .casino-table {
-        border-radius: 36px;
-        padding: 20px 12px;
-        min-height: 470px;
-      }
-      .shoe { display: none; }
-      .card { width: 72px; height: 104px; margin-left: -20px; }
-      .center-suit { font-size: 28px; }
-      .corner { font-size: 14px; }
-      .chip { width: 54px; height: 54px; font-size: 12px; }
-      .act-btn { padding: 11px 18px; font-size: 14px; }
+    @media (max-width: 560px) {
+      .seats-grid { grid-template-columns: repeat(2, 1fr); }
+      .chip { width: 50px; height: 50px; font-size: 11px; }
+      .act-btn { padding: 10px 15px; font-size: 13.5px; }
     }
   </style>
 </head>
@@ -582,32 +582,41 @@
   <div class="ambient-bg"></div>
   <canvas id="fxCanvas"></canvas>
 
+  <!-- Name Join Modal -->
+  <div class="modal-backdrop" id="joinModal">
+    <div class="modal-card">
+      <div class="modal-title">NEON VEGAS 21</div>
+      <p class="modal-sub">
+        輸入您的姓名即可立刻加入線上牌桌！<br/>
+        每桌最多 <strong>6 位玩家</strong>，滿桌將自動為您開啟下一桌。
+      </p>
+      <input type="text" id="playerNameInput" class="name-input" maxlength="12" placeholder="請輸入您的暱稱（例如：阿傑）" />
+      <button id="btnJoinGame" class="join-btn">⚡ 加入線上牌桌</button>
+      <div class="conn-hint" id="connHint">連線至全球即時牌桌伺服器中...</div>
+    </div>
+  </div>
+
   <header class="hud">
     <div class="brand">
       <div class="brand-title">NEON VEGAS 21</div>
+      <span class="table-badge" id="myTableBadge">連線中...</span>
     </div>
     <div class="hud-stats">
+      <div class="stat-pill">👤 <span id="myNameHud">-</span></div>
       <div class="stat-pill">💰 籌碼 <span class="val" id="bankrollVal">$2,000</span></div>
-      <div class="stat-pill streak-pill" id="streakPill">🔥 連勝 <span class="val" id="streakVal">0</span></div>
+      <button class="icon-btn" id="btnCopyUrl">🔗 複製邀請網址</button>
       <button class="icon-btn" id="soundToggle">🔊 音效：開</button>
-      <button class="icon-btn" id="rescueBtn" style="display:none; border-color:#ffd700; color:#ffd700;">🎁 領取救濟金 $1,000</button>
+      <button class="icon-btn" id="rescueBtn" style="display:none; border-color:#ffd700; color:#ffd700;">🎁 領救濟金 $1,000</button>
     </div>
   </header>
 
+  <div class="tables-bar" id="tablesBar"></div>
+
   <main class="table-wrap" id="tableWrap">
     <div class="casino-table" id="casinoTable">
-      <div class="shoe">
-        <span>DECK</span>
-        <strong id="shoeCount">312</strong>
-      </div>
+      <div class="table-arc"><h2>BLACKJACK • 6-PLAYER TABLE</h2></div>
 
-      <div class="table-arc">
-        <h2>BLACKJACK PAYS 3 TO 2</h2>
-        <p>DEALER MUST STAND ON 17 • NEON EDITION</p>
-      </div>
-
-      <!-- Dealer Zone -->
-      <section class="zone">
+      <section class="dealer-zone">
         <div class="zone-header">
           <span class="zone-label">DEALER 莊家</span>
           <span class="score-badge" id="dealerScore">-</span>
@@ -615,20 +624,9 @@
         <div class="cards-row" id="dealerCards"></div>
       </section>
 
-      <!-- Center Pot & Result -->
-      <section class="center-stage">
-        <div class="bet-pot">下注籌碼 <span id="betVal">$0</span></div>
-        <div class="result-banner" id="resultBanner"></div>
-      </section>
+      <div class="phase-bar" id="phaseBar">等待玩家下注...</div>
 
-      <!-- Player Zone -->
-      <section class="zone">
-        <div class="cards-row" id="playerCards"></div>
-        <div class="zone-header">
-          <span class="zone-label">PLAYER 玩家</span>
-          <span class="score-badge" id="playerScore">-</span>
-        </div>
-      </section>
+      <section class="seats-grid" id="seatsGrid"></section>
     </div>
   </main>
 
@@ -643,8 +641,7 @@
 
     <div class="action-bar" id="betActions">
       <button class="act-btn btn-soft" id="btnClear">清除下注</button>
-      <button class="act-btn btn-soft" id="btnRebet">重複上局</button>
-      <button class="act-btn btn-deal" id="btnDeal" disabled>⚡ 發牌開局</button>
+      <button class="act-btn btn-deal" id="btnDeal" disabled>⚡ 鎖定下注／開始發牌</button>
     </div>
 
     <div class="action-bar" id="playActions" style="display:none;">
@@ -655,17 +652,15 @@
   </section>
 
   <script>
-    // ====== Web Audio Synthesizer (Zero External Files) ======
+    // ====== Web Audio Synthesizer ======
     let soundOn = true;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     let actx = null;
-
     function ensureAudio() {
       if (!actx && AudioCtx) actx = new AudioCtx();
       if (actx && actx.state === "suspended") actx.resume();
     }
-
-    function playTone(freq, type, dur, vol = 0.12, delay = 0) {
+    function playTone(freq, type, dur, vol = 0.11, delay = 0) {
       if (!soundOn) return;
       ensureAudio();
       if (!actx) return;
@@ -681,55 +676,40 @@
       osc.start(now);
       osc.stop(now + dur);
     }
-
     const sfx = {
       chip: () => { playTone(1400, "sine", 0.07, 0.1); playTone(2100, "triangle", 0.06, 0.08, 0.02); },
-      card: () => { playTone(320, "triangle", 0.09, 0.11); playTone(520, "sine", 0.06, 0.06, 0.03); },
-      win: () => { [523, 659, 784, 1046].forEach((f, i) => playTone(f, "triangle", 0.25, 0.14, i * 0.07)); },
-      bj: () => { [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => playTone(f, "sawtooth", 0.35, 0.1, i * 0.06)); },
-      bust: () => { playTone(190, "sawtooth", 0.25, 0.14); playTone(130, "sawtooth", 0.4, 0.14, 0.14); },
-      push: () => { playTone(440, "sine", 0.18, 0.1); playTone(440, "sine", 0.22, 0.1, 0.14); }
+      card: () => { playTone(320, "triangle", 0.08, 0.1); playTone(520, "sine", 0.05, 0.06, 0.03); },
+      win: () => { [523, 659, 784, 1046].forEach((f, i) => playTone(f, "triangle", 0.24, 0.13, i * 0.07)); },
+      bj: () => { [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => playTone(f, "sawtooth", 0.34, 0.1, i * 0.06)); },
+      bust: () => { playTone(190, "sawtooth", 0.25, 0.13); playTone(130, "sawtooth", 0.38, 0.13, 0.14); },
+      push: () => { playTone(440, "sine", 0.18, 0.09); }
     };
 
-    // ====== Particle FX Engine ======
+    // ====== Particle FX Canvas ======
     const canvas = document.getElementById("fxCanvas");
     const ctx = canvas.getContext("2d");
     let particles = [];
-
-    function resizeCanvas() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    }
+    function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
     window.addEventListener("resize", resizeCanvas);
     resizeCanvas();
 
-    function spawnBurst(x, y, colors, count = 80, speed = 12) {
+    function spawnBurst(x, y, colors, count = 85, speed = 13) {
       for (let i = 0; i < count; i++) {
         const angle = Math.random() * Math.PI * 2;
         const spd = (Math.random() * 0.75 + 0.25) * speed;
         particles.push({
-          x, y,
-          vx: Math.cos(angle) * spd,
-          vy: Math.sin(angle) * spd - 3,
+          x, y, vx: Math.cos(angle) * spd, vy: Math.sin(angle) * spd - 3,
           size: Math.random() * 6 + 3,
           color: colors[Math.floor(Math.random() * colors.length)],
-          alpha: 1,
-          gravity: 0.26,
-          spin: (Math.random() - 0.5) * 0.25,
-          rot: Math.random() * Math.PI
+          alpha: 1, gravity: 0.26, spin: (Math.random() - 0.5) * 0.25, rot: Math.random() * Math.PI
         });
       }
     }
-
-    function animateParticles() {
+    (function animateParticles() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       particles = particles.filter(p => p.alpha > 0.02);
       for (const p of particles) {
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vy += p.gravity;
-        p.rot += p.spin;
-        p.alpha -= 0.014;
+        p.x += p.vx; p.y += p.vy; p.vy += p.gravity; p.rot += p.spin; p.alpha -= 0.014;
         ctx.save();
         ctx.globalAlpha = Math.max(0, p.alpha);
         ctx.translate(p.x, p.y);
@@ -741,8 +721,7 @@
         ctx.restore();
       }
       requestAnimationFrame(animateParticles);
-    }
-    animateParticles();
+    })();
 
     function triggerShake() {
       const el = document.getElementById("tableWrap");
@@ -751,61 +730,33 @@
       el.classList.add("shake");
     }
 
-    // ====== Blackjack Game State ======
+    // ====== Card Helpers ======
     const SUITS = [
-      { sym: "♠", red: false },
-      { sym: "♥", red: true },
-      { sym: "♦", red: true },
-      { sym: "♣", red: false }
+      { sym: "♠", red: false }, { sym: "♥", red: true },
+      { sym: "♦", red: true }, { sym: "♣", red: false }
     ];
     const RANKS = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
 
-    let shoe = [];
-    let bankroll = 2000;
-    let currentBet = 0;
-    let lastBet = 100;
-    let streak = 0;
-    let playerHand = [];
-    let dealerHand = [];
-    let inRound = false;
-    let hideHole = true;
-
-    function buildShoe() {
-      shoe = [];
+    function makeShuffledShoe() {
+      const shoe = [];
       for (let d = 0; d < 6; d++) {
-        for (const s of SUITS) {
-          for (const r of RANKS) {
-            shoe.push({ rank: r, suit: s.sym, red: s.red });
-          }
-        }
+        for (const s of SUITS) for (const r of RANKS) shoe.push({ rank: r, suit: s.sym, red: s.red });
       }
       for (let i = shoe.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [shoe[i], shoe[j]] = [shoe[j], shoe[i]];
       }
-      updateShoeUI();
-    }
-
-    function drawCard() {
-      if (shoe.length < 30) buildShoe();
-      const c = shoe.pop();
-      updateShoeUI();
-      sfx.card();
-      return c;
+      return shoe;
     }
 
     function handValue(hand) {
-      let total = 0;
-      let aces = 0;
+      let total = 0, aces = 0;
       for (const c of hand) {
         if (c.rank === "A") { total += 11; aces++; }
         else if (["K","Q","J"].includes(c.rank)) total += 10;
         else total += parseInt(c.rank, 10);
       }
-      while (total > 21 && aces > 0) {
-        total -= 10;
-        aces--;
-      }
+      while (total > 21 && aces > 0) { total -= 10; aces--; }
       return total;
     }
 
@@ -824,254 +775,586 @@
       return el;
     }
 
-    function updateShoeUI() {
-      document.getElementById("shoeCount").textContent = shoe.length;
+    // ====== Multiplayer MQTT State ======
+    const MAX_SEATS = 6;
+    const ROOM_ID = new URLSearchParams(window.location.search).get("room") || "public";
+    const TOPIC_BASE = `neonvegas21/${ROOM_ID}`;
+    const myId = "p_" + Math.random().toString(36).slice(2, 9);
+    let myName = localStorage.getItem("nv21_name") || "";
+    let myBankroll = 2000;
+    let myPendingBet = 0;
+    let myTableId = null;
+
+    let mqttClient = null;
+    let mqttConnected = false;
+    const knownTables = {}; // tableId -> state object
+    let localShoe = makeShuffledShoe();
+    let lastProcessedRoundFx = null;
+
+    const nameInput = document.getElementById("playerNameInput");
+    if (myName) nameInput.value = myName;
+
+    // Connect MQTT immediately so lobby discovers existing tables
+    function connectLobby() {
+      const hint = document.getElementById("connHint");
+      mqttClient = mqtt.connect("wss://broker.emqx.io:8084/mqtt", {
+        clientId: "nv21_" + myId,
+        clean: true,
+        reconnectPeriod: 3000
+      });
+
+      mqttClient.on("connect", () => {
+        mqttConnected = true;
+        hint.textContent = "🟢 已連線！輸入姓名即可自動配對牌桌（每桌 6 人）";
+        hint.style.color = "#00f5d4";
+        mqttClient.subscribe(`${TOPIC_BASE}/table/+/state`);
+        mqttClient.subscribe(`${TOPIC_BASE}/table/+/act`);
+      });
+
+      mqttClient.on("message", (topic, payload) => {
+        try {
+          const msg = JSON.parse(payload.toString());
+          const parts = topic.split("/");
+          const tableId = parts[3];
+          const kind = parts[4];
+
+          if (kind === "state") {
+            knownTables[tableId] = msg;
+            if (tableId === myTableId) {
+              syncMyBankrollFromState(msg);
+              renderTable();
+            }
+            renderTablesBar();
+          } else if (kind === "act" && tableId === myTableId) {
+            handleTableActionAsHost(tableId, msg);
+          }
+        } catch (e) { /* ignore malformed */ }
+      });
+
+      mqttClient.on("error", () => {
+        hint.textContent = "🟡 伺服器重新連線中...";
+      });
+    }
+    connectLobby();
+
+    function getHostId(state) {
+      const active = state.seats.filter(s => s && (Date.now() - s.lastSeen < 25000));
+      if (!active.length) return null;
+      return active.map(s => s.id).sort()[0];
     }
 
-    function updateHUD() {
-      document.getElementById("bankrollVal").textContent = `$${bankroll.toLocaleString()}`;
-      document.getElementById("betVal").textContent = `$${currentBet.toLocaleString()}`;
-      document.getElementById("btnDeal").disabled = currentBet <= 0 || inRound;
+    function isMeHost() {
+      const st = knownTables[myTableId];
+      return st && getHostId(st) === myId;
+    }
 
-      const streakPill = document.getElementById("streakPill");
-      const table = document.getElementById("casinoTable");
-      if (streak >= 2) {
-        streakPill.classList.add("show");
-        document.getElementById("streakVal").textContent = streak;
-        table.classList.add("hot-streak");
-      } else {
-        streakPill.classList.remove("show");
-        table.classList.remove("hot-streak");
+    function publishState(tableId, state) {
+      if (!mqttClient || !mqttConnected) return;
+      state.updatedAt = Date.now();
+      knownTables[tableId] = state;
+      mqttClient.publish(`${TOPIC_BASE}/table/${tableId}/state`, JSON.stringify(state), { retain: true });
+    }
+
+    function sendAction(act) {
+      if (!mqttClient || !mqttConnected || !myTableId) return;
+      act.senderId = myId;
+      act.ts = Date.now();
+      mqttClient.publish(`${TOPIC_BASE}/table/${myTableId}/act`, JSON.stringify(act));
+    }
+
+    // Join first available table with < 6 active players, else create next table
+    document.getElementById("btnJoinGame").addEventListener("click", () => {
+      const raw = nameInput.value.trim();
+      if (!raw) { nameInput.focus(); return; }
+      myName = raw;
+      localStorage.setItem("nv21_name", myName);
+      ensureAudio();
+
+      if (!mqttConnected) {
+        alert("正在連線伺服器，請稍候 1 秒再點擊！");
+        return;
       }
 
-      document.getElementById("rescueBtn").style.display = (bankroll === 0 && currentBet === 0 && !inRound) ? "inline-block" : "none";
+      // Clean stale players (>25s) when counting seats
+      const now = Date.now();
+      let chosenTable = null;
+      let idx = 1;
+      while (true) {
+        const tid = `t${idx}`;
+        const st = knownTables[tid];
+        if (!st) {
+          chosenTable = tid;
+          break;
+        }
+        const activeCount = st.seats.filter(s => s && (now - s.lastSeen < 25000)).length;
+        if (activeCount < MAX_SEATS) {
+          chosenTable = tid;
+          break;
+        }
+        idx++;
+      }
 
-      document.querySelectorAll(".chip[data-amt]").forEach(btn => {
-        btn.disabled = inRound || bankroll < parseInt(btn.dataset.amt, 10);
-      });
-      document.getElementById("btnAllIn").disabled = inRound || bankroll <= 0;
-      document.getElementById("btnRebet").disabled = inRound || lastBet <= 0 || bankroll < lastBet;
-      document.getElementById("btnClear").disabled = inRound || currentBet <= 0;
+      myTableId = chosenTable;
+      document.getElementById("joinModal").style.display = "none";
+      document.getElementById("myNameHud").textContent = myName;
+      document.getElementById("myTableBadge").textContent = `第 ${myTableId.slice(1)} 桌 (上限6人)`;
+
+      // If table doesn't exist yet, initialize it as host
+      if (!knownTables[myTableId]) {
+        const fresh = createEmptyTableState(myTableId);
+        fresh.seats[0] = makeSeatObj(myId, myName, myBankroll);
+        publishState(myTableId, fresh);
+      } else {
+        sendAction({ type: "join", id: myId, name: myName, bankroll: myBankroll });
+        // Also if existing table has no live host, take over & seat self
+        setTimeout(() => {
+          const st = knownTables[myTableId];
+          if (st && !st.seats.some(s => s && s.id === myId)) {
+            const host = getHostId(st);
+            if (!host || host === myId) {
+              handleTableActionAsHost(myTableId, { type: "join", id: myId, name: myName, bankroll: myBankroll });
+            }
+          }
+        }, 700);
+      }
+
+      renderTablesBar();
+      renderTable();
+
+      // Heartbeat every 6s
+      setInterval(() => {
+        if (myTableId) sendAction({ type: "heartbeat", id: myId });
+      }, 6000);
+    });
+
+    function createEmptyTableState(tid) {
+      return {
+        tableId: tid,
+        roundId: 1,
+        phase: "betting", // betting | playing | dealer | result
+        turnSeatIdx: -1,
+        dealerHand: [],
+        hideHole: true,
+        seats: [null, null, null, null, null, null],
+        updatedAt: Date.now()
+      };
     }
 
-    function renderHands() {
+    function makeSeatObj(id, name, bankroll) {
+      return {
+        id, name, bankroll,
+        bet: 0,
+        ready: false,
+        hand: [],
+        status: "", // playing | stood | bust | bj
+        outcome: "", // win | lose | push | bj
+        lastSeen: Date.now()
+      };
+    }
+
+    function syncMyBankrollFromState(st) {
+      const me = st.seats.find(s => s && s.id === myId);
+      if (me) {
+        myBankroll = me.bankroll;
+      }
+    }
+
+    // ====== Host Authoritative Game Engine ======
+    function drawFromLocalShoe() {
+      if (localShoe.length < 30) localShoe = makeShuffledShoe();
+      return localShoe.pop();
+    }
+
+    function handleTableActionAsHost(tid, act) {
+      const st = knownTables[tid];
+      if (!st) return;
+
+      // Prune disconnected players (>25s) during betting/result, or mark heartbeat
+      const now = Date.now();
+      if (act.type === "heartbeat") {
+        const s = st.seats.find(x => x && x.id === act.id);
+        if (s) s.lastSeen = now;
+        // Host periodically cleans dead seats in betting phase
+        if (isMeHost() && st.phase === "betting") {
+          let changed = false;
+          st.seats.forEach((seat, i) => {
+            if (seat && (now - seat.lastSeen > 25000)) {
+              st.seats[i] = null;
+              changed = true;
+            }
+          });
+          if (changed) publishState(tid, st);
+        }
+        return;
+      }
+
+      if (!isMeHost()) return;
+
+      if (act.type === "join") {
+        if (!st.seats.some(s => s && s.id === act.id)) {
+          const emptyIdx = st.seats.findIndex(s => !s || (now - s.lastSeen > 25000));
+          if (emptyIdx !== -1) {
+            st.seats[emptyIdx] = makeSeatObj(act.id, act.name, act.bankroll ?? 2000);
+            publishState(tid, st);
+          }
+        }
+        return;
+      }
+
+      const seatIdx = st.seats.findIndex(s => s && s.id === act.senderId);
+      if (seatIdx === -1) return;
+      const seat = st.seats[seatIdx];
+      seat.lastSeen = now;
+
+      if (act.type === "bet" && st.phase === "betting") {
+        const amt = act.bet;
+        if (amt >= 0 && amt <= seat.bankroll + seat.bet) {
+          seat.bankroll = seat.bankroll + seat.bet - amt;
+          seat.bet = amt;
+          seat.ready = amt > 0;
+          publishState(tid, st);
+        }
+      } else if (act.type === "rescue" && st.phase === "betting") {
+        if (seat.bankroll === 0 && seat.bet === 0) {
+          seat.bankroll = 1000;
+          publishState(tid, st);
+        }
+      } else if (act.type === "start_round" && st.phase === "betting") {
+        const hasBet = st.seats.some(s => s && s.bet > 0);
+        if (!hasBet) return;
+        startMultiplayerRound(tid, st);
+      } else if (act.type === "hit" && st.phase === "playing" && st.turnSeatIdx === seatIdx) {
+        seat.hand.push(drawFromLocalShoe());
+        const val = handValue(seat.hand);
+        if (val > 21) {
+          seat.status = "bust";
+          advanceTurn(tid, st);
+        } else if (val === 21) {
+          seat.status = "stood";
+          advanceTurn(tid, st);
+        } else {
+          publishState(tid, st);
+        }
+      } else if (act.type === "stand" && st.phase === "playing" && st.turnSeatIdx === seatIdx) {
+        seat.status = "stood";
+        advanceTurn(tid, st);
+      } else if (act.type === "double" && st.phase === "playing" && st.turnSeatIdx === seatIdx) {
+        if (seat.hand.length === 2 && seat.bankroll >= seat.bet) {
+          seat.bankroll -= seat.bet;
+          seat.bet *= 2;
+          seat.hand.push(drawFromLocalShoe());
+          seat.status = handValue(seat.hand) > 21 ? "bust" : "stood";
+          advanceTurn(tid, st);
+        }
+      }
+    }
+
+    function startMultiplayerRound(tid, st) {
+      st.phase = "playing";
+      st.hideHole = true;
+      st.dealerHand = [drawFromLocalShoe(), drawFromLocalShoe()];
+
+      st.seats.forEach(s => {
+        if (!s) return;
+        s.outcome = "";
+        if (s.bet > 0) {
+          s.hand = [drawFromLocalShoe(), drawFromLocalShoe()];
+          s.status = handValue(s.hand) === 21 ? "bj" : "playing";
+        } else {
+          s.hand = [];
+          s.status = "";
+        }
+      });
+
+      const firstPlaying = st.seats.findIndex(s => s && s.status === "playing");
+      if (firstPlaying === -1) {
+        runDealerAndSettle(tid, st);
+      } else {
+        st.turnSeatIdx = firstPlaying;
+        publishState(tid, st);
+      }
+    }
+
+    function advanceTurn(tid, st) {
+      let next = -1;
+      for (let i = st.turnSeatIdx + 1; i < MAX_SEATS; i++) {
+        if (st.seats[i] && st.seats[i].status === "playing") {
+          next = i;
+          break;
+        }
+      }
+      if (next !== -1) {
+        st.turnSeatIdx = next;
+        publishState(tid, st);
+      } else {
+        runDealerAndSettle(tid, st);
+      }
+    }
+
+    function runDealerAndSettle(tid, st) {
+      st.phase = "dealer";
+      st.turnSeatIdx = -1;
+      st.hideHole = false;
+
+      const anyLive = st.seats.some(s => s && s.bet > 0 && (s.status === "stood" || s.status === "bj"));
+      if (anyLive) {
+        while (handValue(st.dealerHand) < 17) {
+          st.dealerHand.push(drawFromLocalShoe());
+        }
+      }
+
+      const dVal = handValue(st.dealerHand);
+      const dBJ = st.dealerHand.length === 2 && dVal === 21;
+
+      st.seats.forEach(s => {
+        if (!s || s.bet <= 0) return;
+        const pVal = handValue(s.hand);
+        const pBJ = s.hand.length === 2 && pVal === 21;
+
+        if (s.status === "bust" || pVal > 21) {
+          s.outcome = "lose";
+        } else if (pBJ && !dBJ) {
+          s.outcome = "bj";
+          s.bankroll += Math.floor(s.bet * 2.5);
+        } else if (dBJ && !pBJ) {
+          s.outcome = "lose";
+        } else if (pBJ && dBJ) {
+          s.outcome = "push";
+          s.bankroll += s.bet;
+        } else if (dVal > 21 || pVal > dVal) {
+          s.outcome = "win";
+          s.bankroll += s.bet * 2;
+        } else if (pVal < dVal) {
+          s.outcome = "lose";
+        } else {
+          s.outcome = "push";
+          s.bankroll += s.bet;
+        }
+      });
+
+      st.phase = "result";
+      publishState(tid, st);
+
+      // Auto reset to betting after 5.5s
+      setTimeout(() => {
+        const cur = knownTables[tid];
+        if (!cur || !isMeHost() || cur.roundId !== st.roundId || cur.phase !== "result") return;
+        cur.roundId += 1;
+        cur.phase = "betting";
+        cur.dealerHand = [];
+        cur.hideHole = true;
+        cur.seats.forEach(s => {
+          if (!s) return;
+          s.bet = 0;
+          s.ready = false;
+          s.hand = [];
+          s.status = "";
+          s.outcome = "";
+        });
+        publishState(tid, cur);
+      }, 5500);
+    }
+
+    // ====== Rendering ======
+    function renderTablesBar() {
+      const bar = document.getElementById("tablesBar");
+      const now = Date.now();
+      const entries = Object.keys(knownTables).sort((a, b) => parseInt(a.slice(1)) - parseInt(b.slice(1)));
+      bar.innerHTML = `<span style="color:#8b9bb0;font-weight:700;">線上牌桌總覽：</span>`;
+      entries.forEach(tid => {
+        const st = knownTables[tid];
+        const count = st.seats.filter(s => s && (now - s.lastSeen < 25000)).length;
+        if (count === 0 && tid !== myTableId) return;
+        const isMine = tid === myTableId;
+        bar.insertAdjacentHTML("beforeend", `
+          <span class="t-chip ${isMine ? "mine" : ""}">
+            第 ${tid.slice(1)} 桌 (${count}/6人)${count >= 6 ? " 滿" : ""}
+          </span>
+        `);
+      });
+    }
+
+    function renderTable() {
+      const st = knownTables[myTableId];
+      if (!st) return;
+
+      const meIdx = st.seats.findIndex(s => s && s.id === myId);
+      const me = meIdx !== -1 ? st.seats[meIdx] : null;
+      if (me) {
+        document.getElementById("bankrollVal").textContent = `$${me.bankroll.toLocaleString()}`;
+        document.getElementById("rescueBtn").style.display = (me.bankroll === 0 && me.bet === 0 && st.phase === "betting") ? "inline-block" : "none";
+      }
+
+      // Dealer render
       const dEl = document.getElementById("dealerCards");
-      const pEl = document.getElementById("playerCards");
       dEl.innerHTML = "";
-      pEl.innerHTML = "";
-
-      dealerHand.forEach((c, idx) => dEl.appendChild(createCardEl(c, hideHole && idx === 1)));
-      playerHand.forEach(c => pEl.appendChild(createCardEl(c, false)));
-
-      const pVal = playerHand.length ? handValue(playerHand) : "-";
-      const pBadge = document.getElementById("playerScore");
-      pBadge.textContent = pVal;
-      pBadge.className = "score-badge" + (pVal === 21 ? " bj" : pVal > 21 ? " bust" : "");
-
+      st.dealerHand.forEach((c, idx) => dEl.appendChild(createCardEl(c, st.hideHole && idx === 1)));
       const dBadge = document.getElementById("dealerScore");
-      if (!dealerHand.length) {
+      if (!st.dealerHand.length) {
         dBadge.textContent = "-";
         dBadge.className = "score-badge";
-      } else if (hideHole) {
-        dBadge.textContent = handValue([dealerHand[0]]) + " + ?";
+      } else if (st.hideHole) {
+        dBadge.textContent = handValue([st.dealerHand[0]]) + " + ?";
         dBadge.className = "score-badge";
       } else {
-        const dVal = handValue(dealerHand);
-        dBadge.textContent = dVal;
-        dBadge.className = "score-badge" + (dVal === 21 ? " bj" : dVal > 21 ? " bust" : "");
+        const dv = handValue(st.dealerHand);
+        dBadge.textContent = dv;
+        dBadge.className = "score-badge" + (dv === 21 ? " bj" : dv > 21 ? " bust" : "");
+      }
+
+      // Phase bar
+      const phaseBar = document.getElementById("phaseBar");
+      if (st.phase === "betting") {
+        const readyCnt = st.seats.filter(s => s && s.bet > 0).length;
+        phaseBar.innerHTML = `下注階段｜已有 <strong>${readyCnt}</strong> 位玩家下注，點「鎖定下注／開始發牌」開局`;
+      } else if (st.phase === "playing") {
+        const turnSeat = st.seats[st.turnSeatIdx];
+        phaseBar.innerHTML = turnSeat
+          ? `輪到 <strong>${turnSeat.name}</strong> 行動 ${turnSeat.id === myId ? "（輪到你了！）" : ""}`
+          : "進行中...";
+      } else if (st.phase === "result") {
+        phaseBar.innerHTML = `結算完成！<strong>5 秒後</strong>自動進入下一局...`;
+      }
+
+      // 6 Seats render
+      const grid = document.getElementById("seatsGrid");
+      grid.innerHTML = "";
+      st.seats.forEach((s, idx) => {
+        if (!s) {
+          grid.insertAdjacentHTML("beforeend", `<div class="seat empty">座位 ${idx + 1}<br/>空位等待中</div>`);
+          return;
+        }
+        const isMe = s.id === myId;
+        const isTurn = st.phase === "playing" && st.turnSeatIdx === idx;
+        const seatEl = document.createElement("div");
+        seatEl.className = `seat ${isMe ? "is-me" : ""} ${isTurn ? "active-turn" : ""}`;
+
+        const score = s.hand.length ? handValue(s.hand) : "";
+        let resHtml = "";
+        if (st.phase === "betting" && s.ready) resHtml = `<div class="seat-result ready">已下注 READY</div>`;
+        else if (s.outcome === "bj") resHtml = `<div class="seat-result bj">⚡ BLACKJACK!</div>`;
+        else if (s.outcome === "win") resHtml = `<div class="seat-result win">🏆 勝利 +$${s.bet}</div>`;
+        else if (s.outcome === "lose") resHtml = `<div class="seat-result lose">${s.status === "bust" ? "💥 爆牌" : "💀 輸了"}</div>`;
+        else if (s.outcome === "push") resHtml = `<div class="seat-result push">🤝 平手</div>`;
+        else if (score) resHtml = `<div class="seat-result" style="background:rgba(0,0,0,0.5);">${score} 點</div>`;
+
+        seatEl.innerHTML = `
+          <div class="seat-top">
+            <span class="seat-name">${isMe ? "⭐ " : ""}${s.name}</span>
+            <span class="seat-bet">$${s.bet}</span>
+          </div>
+          <div class="seat-cards"></div>
+          ${resHtml}
+        `;
+        const cardsBox = seatEl.querySelector(".seat-cards");
+        s.hand.forEach(c => cardsBox.appendChild(createCardEl(c, false)));
+        grid.appendChild(seatEl);
+      });
+
+      // Trigger FX once per round result for local player
+      if (st.phase === "result" && me && me.outcome && lastProcessedRoundFx !== st.roundId) {
+        lastProcessedRoundFx = st.roundId;
+        const cx = window.innerWidth / 2;
+        const cy = window.innerHeight / 2;
+        if (me.outcome === "bj") {
+          sfx.bj(); triggerShake();
+          spawnBurst(cx, cy, ["#ffd700", "#ff2a85", "#00f5d4", "#ffffff"], 150, 16);
+        } else if (me.outcome === "win") {
+          sfx.win();
+          spawnBurst(cx, cy, ["#ffd700", "#00f5d4", "#38b000", "#ffffff"], 95, 13);
+        } else if (me.outcome === "lose") {
+          sfx.bust(); triggerShake();
+          spawnBurst(cx, cy, ["#ff3b3b", "#ff8800", "#550000"], 65, 11);
+        } else {
+          sfx.push();
+        }
+      }
+
+      // Controls visibility
+      const isBetting = st.phase === "betting";
+      const isMyTurn = st.phase === "playing" && meIdx !== -1 && st.turnSeatIdx === meIdx;
+      document.getElementById("chipsRack").style.display = isBetting ? "flex" : "none";
+      document.getElementById("betActions").style.display = isBetting ? "flex" : "none";
+      document.getElementById("playActions").style.display = isMyTurn ? "flex" : "none";
+
+      if (me && isBetting) {
+        document.querySelectorAll(".chip[data-amt]").forEach(btn => {
+          btn.disabled = me.bankroll < parseInt(btn.dataset.amt, 10);
+        });
+        document.getElementById("btnAllIn").disabled = me.bankroll <= 0;
+        document.getElementById("btnClear").disabled = me.bet <= 0;
+        const anyBet = st.seats.some(s => s && s.bet > 0);
+        document.getElementById("btnDeal").disabled = !anyBet && me.bet <= 0;
+      }
+      if (me && isMyTurn) {
+        document.getElementById("btnDouble").disabled = !(me.hand.length === 2 && me.bankroll >= me.bet);
       }
     }
 
-    function showBanner(text, type) {
-      const b = document.getElementById("resultBanner");
-      b.textContent = text;
-      b.className = `result-banner show ${type}`;
-    }
-
-    function hideBanner() {
-      document.getElementById("resultBanner").className = "result-banner";
-    }
-
-    function setPlayMode(playing) {
-      document.getElementById("betActions").style.display = playing ? "none" : "flex";
-      document.getElementById("chipsRack").style.display = playing ? "none" : "flex";
-      document.getElementById("playActions").style.display = playing ? "flex" : "none";
-      if (playing) {
-        document.getElementById("btnDouble").disabled = !(playerHand.length === 2 && bankroll >= currentBet);
-      }
-    }
-
-    // ====== Game Flow ======
-    function addBet(amt) {
-      if (inRound || bankroll < amt) return;
-      bankroll -= amt;
-      currentBet += amt;
-      sfx.chip();
-      updateHUD();
-    }
-
-    function clearBet() {
-      if (inRound || currentBet <= 0) return;
-      bankroll += currentBet;
-      currentBet = 0;
-      sfx.chip();
-      updateHUD();
-    }
-
-    async function startRound() {
-      if (currentBet <= 0 || inRound) return;
-      inRound = true;
-      lastBet = currentBet;
-      hideHole = true;
-      hideBanner();
-      playerHand = [];
-      dealerHand = [];
-      updateHUD();
-      setPlayMode(true);
-
-      const wait = ms => new Promise(r => setTimeout(r, ms));
-      playerHand.push(drawCard()); renderHands(); await wait(240);
-      dealerHand.push(drawCard()); renderHands(); await wait(240);
-      playerHand.push(drawCard()); renderHands(); await wait(240);
-      dealerHand.push(drawCard()); renderHands();
-
-      document.getElementById("btnDouble").disabled = !(bankroll >= currentBet);
-
-      // Check immediate Blackjack
-      const pBJ = handValue(playerHand) === 21;
-      const dBJ = handValue(dealerHand) === 21;
-      if (pBJ || dBJ) {
-        await wait(450);
-        hideHole = false;
-        renderHands();
-        if (pBJ && dBJ) finishRound("push", "🤝 雙方 BLACKJACK！平手退還");
-        else if (pBJ) finishRound("bj", `⚡ BLACKJACK！狂贏 $${Math.floor(currentBet * 2.5)}`);
-        else finishRound("lose", "💀 莊家 BLACKJACK！");
-      }
-    }
-
-    async function hit() {
-      if (!inRound) return;
-      playerHand.push(drawCard());
-      renderHands();
-      document.getElementById("btnDouble").disabled = true;
-
-      const val = handValue(playerHand);
-      if (val > 21) {
-        hideHole = false;
-        renderHands();
-        finishRound("lose", "💥 爆牌 BUST！");
-      } else if (val === 21) {
-        await stand();
-      }
-    }
-
-    async function stand() {
-      if (!inRound) return;
-      document.getElementById("btnHit").disabled = true;
-      document.getElementById("btnStand").disabled = true;
-      document.getElementById("btnDouble").disabled = true;
-
-      hideHole = false;
-      renderHands();
-
-      const wait = ms => new Promise(r => setTimeout(r, ms));
-      while (handValue(dealerHand) < 17) {
-        await wait(520);
-        dealerHand.push(drawCard());
-        renderHands();
-      }
-
-      await wait(300);
-      const pVal = handValue(playerHand);
-      const dVal = handValue(dealerHand);
-
-      if (dVal > 21) finishRound("win", `🔥 莊家爆牌！贏得 $${currentBet * 2}`);
-      else if (pVal > dVal) finishRound("win", `🏆 勝利！贏得 $${currentBet * 2}`);
-      else if (pVal < dVal) finishRound("lose", "😈 莊家點數較大");
-      else finishRound("push", "🤝 平手 PUSH！退還籌碼");
-    }
-
-    async function doubleDown() {
-      if (!inRound || playerHand.length !== 2 || bankroll < currentBet) return;
-      bankroll -= currentBet;
-      currentBet *= 2;
-      sfx.chip();
-      updateHUD();
-
-      playerHand.push(drawCard());
-      renderHands();
-      if (handValue(playerHand) > 21) {
-        hideHole = false;
-        renderHands();
-        finishRound("lose", "💥 雙倍爆牌 BUST！");
-      } else {
-        await stand();
-      }
-    }
-
-    function finishRound(outcome, msg) {
-      const cx = window.innerWidth / 2;
-      const cy = window.innerHeight / 2;
-
-      if (outcome === "bj") {
-        bankroll += Math.floor(currentBet * 2.5);
-        streak++;
-        sfx.bj();
-        triggerShake();
-        spawnBurst(cx, cy, ["#ffd700", "#ff2a85", "#00f5d4", "#ffffff"], 150, 16);
-      } else if (outcome === "win") {
-        bankroll += currentBet * 2;
-        streak++;
-        sfx.win();
-        spawnBurst(cx, cy, ["#ffd700", "#00f5d4", "#38b000", "#ffffff"], 95, 13);
-      } else if (outcome === "push") {
-        bankroll += currentBet;
-        sfx.push();
-        spawnBurst(cx, cy, ["#00b4d8", "#90e0ef", "#ffffff"], 45, 9);
-      } else {
-        streak = 0;
-        sfx.bust();
-        triggerShake();
-        spawnBurst(cx, cy, ["#ff3b3b", "#ff8800", "#550000"], 65, 11);
-      }
-
-      showBanner(msg, outcome);
-      currentBet = 0;
-      inRound = false;
-      document.getElementById("btnHit").disabled = false;
-      document.getElementById("btnStand").disabled = false;
-      setPlayMode(false);
-      updateHUD();
-    }
-
-    // ====== Event Bindings ======
+    // ====== Player Controls ======
     document.querySelectorAll(".chip[data-amt]").forEach(btn => {
-      btn.addEventListener("click", () => addBet(parseInt(btn.dataset.amt, 10)));
+      btn.addEventListener("click", () => {
+        const st = knownTables[myTableId];
+        const me = st?.seats.find(s => s && s.id === myId);
+        if (!me || st.phase !== "betting") return;
+        const amt = parseInt(btn.dataset.amt, 10);
+        if (me.bankroll < amt) return;
+        sfx.chip();
+        sendAction({ type: "bet", bet: me.bet + amt });
+      });
     });
-    document.getElementById("btnAllIn").addEventListener("click", () => addBet(bankroll));
-    document.getElementById("btnClear").addEventListener("click", clearBet);
-    document.getElementById("btnRebet").addEventListener("click", () => {
-      clearBet();
-      if (bankroll >= lastBet) addBet(lastBet);
+
+    document.getElementById("btnAllIn").addEventListener("click", () => {
+      const st = knownTables[myTableId];
+      const me = st?.seats.find(s => s && s.id === myId);
+      if (!me || st.phase !== "betting" || me.bankroll <= 0) return;
+      sfx.chip();
+      sendAction({ type: "bet", bet: me.bet + me.bankroll });
     });
-    document.getElementById("btnDeal").addEventListener("click", startRound);
-    document.getElementById("btnHit").addEventListener("click", hit);
-    document.getElementById("btnStand").addEventListener("click", stand);
-    document.getElementById("btnDouble").addEventListener("click", doubleDown);
+
+    document.getElementById("btnClear").addEventListener("click", () => {
+      sfx.chip();
+      sendAction({ type: "bet", bet: 0 });
+    });
+
+    document.getElementById("btnDeal").addEventListener("click", () => {
+      sfx.card();
+      sendAction({ type: "start_round" });
+    });
+
+    document.getElementById("btnHit").addEventListener("click", () => {
+      sfx.card();
+      sendAction({ type: "hit" });
+    });
+
+    document.getElementById("btnStand").addEventListener("click", () => {
+      sendAction({ type: "stand" });
+    });
+
+    document.getElementById("btnDouble").addEventListener("click", () => {
+      sfx.chip();
+      sendAction({ type: "double" });
+    });
+
+    document.getElementById("rescueBtn").addEventListener("click", () => {
+      sfx.win();
+      sendAction({ type: "rescue" });
+    });
 
     document.getElementById("soundToggle").addEventListener("click", (e) => {
       soundOn = !soundOn;
       e.target.textContent = soundOn ? "🔊 音效：開" : "🔇 音效：關";
     });
-    document.getElementById("rescueBtn").addEventListener("click", () => {
-      bankroll = 1000;
-      sfx.win();
-      updateHUD();
-    });
 
-    buildShoe();
-    updateHUD();
+    document.getElementById("btnCopyUrl").addEventListener("click", async (e) => {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        e.target.textContent = "✅ 已複製網址！";
+        setTimeout(() => e.target.textContent = "🔗 複製邀請網址", 2000);
+      } catch {
+        prompt("請複製以下網址傳給朋友：", window.location.href);
+      }
+    });
   </script>
 </body>
 </html>
