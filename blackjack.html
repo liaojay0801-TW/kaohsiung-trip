@@ -649,6 +649,10 @@
       <button class="act-btn btn-stand" id="btnStand">🛑 停牌 (STAND)</button>
       <button class="act-btn btn-double" id="btnDouble">💎 雙倍下注 (2X)</button>
     </div>
+
+    <div class="action-bar" id="resultActions" style="display:none;">
+      <button class="act-btn btn-deal" id="btnNextRound">🔄 立即進入下一局</button>
+    </div>
   </section>
 
   <script>
@@ -921,10 +925,15 @@
       renderTablesBar();
       renderTable();
 
-      // Heartbeat every 6s
+      // Heartbeat every 5s + Host Watchdog every 2s
       setInterval(() => {
         if (myTableId) sendAction({ type: "heartbeat", id: myId });
-      }, 6000);
+      }, 5000);
+      setInterval(runHostWatchdog, 2000);
+    });
+
+    window.addEventListener("pagehide", () => {
+      if (myTableId) sendAction({ type: "leave", id: myId });
     });
 
     function createEmptyTableState(tid) {
@@ -989,6 +998,25 @@
       }
 
       if (!isMeHost()) return;
+
+      if (act.type === "leave") {
+        const idx = st.seats.findIndex(s => s && s.id === act.id);
+        if (idx !== -1) {
+          if (st.phase === "playing" && st.turnSeatIdx === idx) {
+            st.seats[idx].status = "stood";
+            advanceTurn(tid, st);
+          } else if (st.phase === "betting" || st.phase === "result") {
+            st.seats[idx] = null;
+            publishState(tid, st);
+          }
+        }
+        return;
+      }
+
+      if (act.type === "next_round" && st.phase === "result") {
+        resetToBetting(tid, st);
+        return;
+      }
 
       if (act.type === "join") {
         if (!st.seats.some(s => s && s.id === act.id)) {
@@ -1133,26 +1161,63 @@
       });
 
       st.phase = "result";
+      st.resultAt = Date.now();
       publishState(tid, st);
 
       // Auto reset to betting after 5.5s
       setTimeout(() => {
         const cur = knownTables[tid];
         if (!cur || !isMeHost() || cur.roundId !== st.roundId || cur.phase !== "result") return;
-        cur.roundId += 1;
-        cur.phase = "betting";
-        cur.dealerHand = [];
-        cur.hideHole = true;
-        cur.seats.forEach(s => {
-          if (!s) return;
-          s.bet = 0;
-          s.ready = false;
-          s.hand = [];
-          s.status = "";
-          s.outcome = "";
-        });
-        publishState(tid, cur);
+        resetToBetting(tid, cur);
       }, 5500);
+    }
+
+    function resetToBetting(tid, cur) {
+      const now = Date.now();
+      cur.roundId += 1;
+      cur.phase = "betting";
+      cur.turnSeatIdx = -1;
+      cur.dealerHand = [];
+      cur.hideHole = true;
+      cur.seats.forEach((s, i) => {
+        if (!s) return;
+        if (now - s.lastSeen > 22000) {
+          cur.seats[i] = null;
+          return;
+        }
+        s.bet = 0;
+        s.ready = false;
+        s.hand = [];
+        s.status = "";
+        s.outcome = "";
+      });
+      publishState(tid, cur);
+    }
+
+    function runHostWatchdog() {
+      if (!myTableId || !isMeHost()) return;
+      const st = knownTables[myTableId];
+      if (!st) return;
+      const now = Date.now();
+
+      if (st.phase === "result" && (now - (st.resultAt || st.updatedAt || 0) >= 5200)) {
+        resetToBetting(myTableId, st);
+      } else if (st.phase === "betting") {
+        let changed = false;
+        st.seats.forEach((s, i) => {
+          if (s && s.id !== myId && (now - s.lastSeen > 22000)) {
+            st.seats[i] = null;
+            changed = true;
+          }
+        });
+        if (changed) publishState(myTableId, st);
+      } else if (st.phase === "playing") {
+        const turnSeat = st.seats[st.turnSeatIdx];
+        if (turnSeat && turnSeat.id !== myId && (now - turnSeat.lastSeen > 25000)) {
+          turnSeat.status = "stood";
+          advanceTurn(myTableId, st);
+        }
+      }
     }
 
     // ====== Rendering ======
@@ -1273,9 +1338,11 @@
       // Controls visibility
       const isBetting = st.phase === "betting";
       const isMyTurn = st.phase === "playing" && meIdx !== -1 && st.turnSeatIdx === meIdx;
+      const isResult = st.phase === "result";
       document.getElementById("chipsRack").style.display = isBetting ? "flex" : "none";
       document.getElementById("betActions").style.display = isBetting ? "flex" : "none";
       document.getElementById("playActions").style.display = isMyTurn ? "flex" : "none";
+      document.getElementById("resultActions").style.display = isResult ? "flex" : "none";
 
       if (me && isBetting) {
         document.querySelectorAll(".chip[data-amt]").forEach(btn => {
@@ -1334,6 +1401,14 @@
     document.getElementById("btnDouble").addEventListener("click", () => {
       sfx.chip();
       sendAction({ type: "double" });
+    });
+
+    document.getElementById("btnNextRound").addEventListener("click", () => {
+      sendAction({ type: "next_round" });
+      const st = knownTables[myTableId];
+      if (st && isMeHost() && st.phase === "result") {
+        resetToBetting(myTableId, st);
+      }
     });
 
     document.getElementById("rescueBtn").addEventListener("click", () => {
