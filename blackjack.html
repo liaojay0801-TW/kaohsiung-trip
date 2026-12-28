@@ -383,17 +383,66 @@
     .seat-top {
       width: 100%;
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 4px;
       font-size: 12.5px;
       font-weight: 800;
     }
+    .seat-player-info {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      min-width: 0;
+    }
     .seat-name {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      max-width: 105px;
+      max-width: 112px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .seat-chips {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11px;
+      color: var(--gold);
+      font-weight: 700;
+    }
+
+    /* Avatar Picker */
+    .avatar-label {
+      font-size: 12.5px;
+      color: #a9b7c6;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+    .avatar-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .avatar-opt {
+      background: rgba(255, 255, 255, 0.06);
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 8px 0;
+      font-size: 24px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .avatar-opt:hover {
+      background: rgba(255, 255, 255, 0.14);
+      transform: translateY(-2px);
+    }
+    .avatar-opt.selected {
+      border-color: var(--gold);
+      background: rgba(255, 215, 0, 0.18);
+      box-shadow: 0 0 16px rgba(255, 215, 0, 0.45);
+      transform: scale(1.06);
     }
     .seat.is-me .seat-name { color: var(--gold); }
     .seat-bet {
@@ -588,9 +637,11 @@
     <div class="modal-card">
       <div class="modal-title">NEON VEGAS 21</div>
       <p class="modal-sub">
-        輸入您的姓名即可立刻加入線上牌桌！<br/>
+        輸入您的姓名並選擇頭像，即可加入線上牌桌！<br/>
         每桌最多 <strong>6 位玩家</strong>，滿桌將自動為您開啟下一桌。
       </p>
+      <div class="avatar-label">選擇您的專屬頭像</div>
+      <div class="avatar-grid" id="avatarGrid"></div>
       <input type="text" id="playerNameInput" class="name-input" maxlength="12" placeholder="請輸入您的暱稱（例如：阿傑）" />
       <button id="btnJoinGame" class="join-btn">⚡ 加入線上牌桌</button>
       <div class="conn-hint" id="connHint">連線至全球即時牌桌伺服器中...</div>
@@ -787,6 +838,8 @@
     const ROOM_ID = new URLSearchParams(window.location.search).get("room") || "public";
     const TOPIC_BASE = `neonvegas21/${ROOM_ID}`;
     const myId = "p_" + Math.random().toString(36).slice(2, 9);
+    const AVATARS = ["🦊", "🦁", "🐉", "🐼", "🦅", "🐺", "🐯", "👑", "🃏", "💎"];
+    let myAvatar = localStorage.getItem("nv21_avatar") || AVATARS[0];
     let myName = localStorage.getItem("nv21_name") || "";
     let myBankroll = 2000;
     let myBrokeAt = 0;
@@ -818,6 +871,21 @@
 
     const nameInput = document.getElementById("playerNameInput");
     if (myName) nameInput.value = myName;
+
+    // Render 10 avatar choices
+    const avatarGrid = document.getElementById("avatarGrid");
+    AVATARS.forEach(av => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "avatar-opt" + (av === myAvatar ? " selected" : "");
+      btn.textContent = av;
+      btn.addEventListener("click", () => {
+        myAvatar = av;
+        localStorage.setItem("nv21_avatar", av);
+        document.querySelectorAll(".avatar-opt").forEach(b => b.classList.toggle("selected", b.textContent === av));
+      });
+      avatarGrid.appendChild(btn);
+    });
 
     // Connect MQTT immediately so lobby discovers existing tables
     function connectLobby() {
@@ -934,7 +1002,7 @@
 
       myTableId = chosenTable;
       document.getElementById("joinModal").style.display = "none";
-      document.getElementById("myNameHud").textContent = myName;
+      document.getElementById("myNameHud").textContent = `${myAvatar} ${myName}`;
       document.getElementById("myTableBadge").textContent = `第 ${myTableId.slice(1)} 桌 (上限6人)`;
 
       // If table doesn't exist yet OR has no live host, initialize/take over immediately
@@ -944,14 +1012,14 @@
         // Prune dead seats
         st.seats = st.seats.map(s => (s && (now - s.lastSeen < 25000)) ? s : null);
         const emptyIdx = st.seats.findIndex(s => !s);
-        if (emptyIdx !== -1) st.seats[emptyIdx] = makeSeatObj(myId, myName, myBankroll);
+        if (emptyIdx !== -1) st.seats[emptyIdx] = makeSeatObj(myId, myName, myBankroll, myAvatar);
         if (st.phase === "result" && (now - (st.resultAt || st.updatedAt || 0) >= 5000)) {
           resetToBetting(myTableId, st);
         } else {
           publishState(myTableId, st);
         }
       } else {
-        sendAction({ type: "join", id: myId, name: myName, bankroll: myBankroll });
+        sendAction({ type: "join", id: myId, name: myName, bankroll: myBankroll, avatar: myAvatar });
       }
 
       renderTablesBar();
@@ -982,9 +1050,9 @@
       };
     }
 
-    function makeSeatObj(id, name, bankroll) {
+    function makeSeatObj(id, name, bankroll, avatar = "🦊") {
       return {
-        id, name, bankroll,
+        id, name, bankroll, avatar,
         bet: 0,
         ready: false,
         hand: [],
@@ -1087,7 +1155,7 @@
         if (!st.seats.some(s => s && s.id === act.id)) {
           const emptyIdx = st.seats.findIndex(s => !s || (now - s.lastSeen > 25000));
           if (emptyIdx !== -1) {
-            st.seats[emptyIdx] = makeSeatObj(act.id, act.name, act.bankroll ?? 2000);
+            st.seats[emptyIdx] = makeSeatObj(act.id, act.name, act.bankroll ?? 2000, act.avatar || "🦊");
             publishState(tid, st);
           }
         }
@@ -1282,7 +1350,7 @@
         st.seats = st.seats.map(s => (s && (now - s.lastSeen < 25000)) ? s : null);
         if (!st.seats.some(s => s && s.id === myId)) {
           const emptyIdx = st.seats.findIndex(s => !s);
-          if (emptyIdx !== -1) st.seats[emptyIdx] = makeSeatObj(myId, myName, myBankroll);
+          if (emptyIdx !== -1) st.seats[emptyIdx] = makeSeatObj(myId, myName, myBankroll, myAvatar);
         }
         if (st.phase === "result" && (now - (st.resultAt || st.updatedAt || 0) >= 5000)) {
           resetToBetting(myTableId, st);
@@ -1400,7 +1468,10 @@
 
         seatEl.innerHTML = `
           <div class="seat-top">
-            <span class="seat-name">${isMe ? "⭐ " : ""}${s.name} <small style="color:#ffd700;font-weight:700;">($${s.bankroll.toLocaleString()})</small></span>
+            <div class="seat-player-info">
+              <span class="seat-name">${s.avatar || "🦊"} ${s.name}</span>
+              <span class="seat-chips">💰 $${s.bankroll.toLocaleString()}</span>
+            </div>
             <span class="seat-bet">押 $${s.bet}</span>
           </div>
           <div class="seat-cards"></div>
