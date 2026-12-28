@@ -18,6 +18,7 @@
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    input, textarea { user-select: text; -webkit-user-select: text; }
 
     body {
       min-height: 100vh;
@@ -582,7 +583,7 @@
       position: fixed;
       right: 18px;
       bottom: 18px;
-      z-index: 800;
+      z-index: 950;
       background: linear-gradient(135deg, #00f5d4, #00bbf9);
       color: #001820;
       border: none;
@@ -615,7 +616,7 @@
       bottom: 72px;
       width: min(340px, calc(100vw - 36px));
       height: 370px;
-      z-index: 800;
+      z-index: 950;
       background: rgba(8, 13, 24, 0.92);
       backdrop-filter: blur(14px);
       border: 1.5px solid rgba(0, 245, 212, 0.45);
@@ -746,6 +747,7 @@
       <div class="stat-pill">💰 籌碼 <span class="val" id="bankrollVal">$2,000</span></div>
       <button class="icon-btn" id="btnCopyUrl">🔗 複製邀請網址</button>
       <button class="icon-btn" id="soundToggle">🔊 音效：開</button>
+      <button class="icon-btn" id="switchNameBtn" style="display:none; border-color:#00f5d4; color:#00f5d4;">🔄 換名字重玩</button>
       <button class="icon-btn" id="rescueBtn" style="display:none; border-color:#ffd700; color:#ffd700;">🎁 領救濟金 $1,000</button>
     </div>
   </header>
@@ -921,19 +923,38 @@
 
     // ====== Multiplayer MQTT State ======
     const MAX_SEATS = 6;
+    const RESCUE_COOLDOWN_MS = 10 * 60 * 1000;
     const ROOM_ID = new URLSearchParams(window.location.search).get("room") || "public";
     const TOPIC_BASE = `neonvegas21/${ROOM_ID}`;
     const myId = "p_" + Math.random().toString(36).slice(2, 9);
     let myName = localStorage.getItem("nv21_name") || "";
     let myBankroll = 2000;
+    let myBrokeAt = 0;
     let myPendingBet = 0;
     let myTableId = null;
 
     let mqttClient = null;
     let mqttConnected = false;
     const knownTables = {}; // tableId -> state object
+    const knownWallets = JSON.parse(localStorage.getItem("nv21_wallets") || "{}");
     let localShoe = makeShuffledShoe();
     let lastProcessedRoundFx = null;
+
+    function getWallet(name) {
+      const key = name.trim().toLowerCase();
+      return knownWallets[key] || { bankroll: 2000, brokeAt: 0, updatedAt: 0 };
+    }
+
+    function saveWallet(name, bankroll, brokeAt = 0) {
+      const key = name.trim().toLowerCase();
+      if (!key) return;
+      const data = { bankroll, brokeAt, updatedAt: Date.now() };
+      knownWallets[key] = data;
+      localStorage.setItem("nv21_wallets", JSON.stringify(knownWallets));
+      if (mqttClient && mqttConnected) {
+        mqttClient.publish(`${TOPIC_BASE}/wallet/${encodeURIComponent(key)}`, JSON.stringify(data), { retain: true });
+      }
+    }
 
     const nameInput = document.getElementById("playerNameInput");
     if (myName) nameInput.value = myName;
@@ -954,12 +975,22 @@
         mqttClient.subscribe(`${TOPIC_BASE}/table/+/state`);
         mqttClient.subscribe(`${TOPIC_BASE}/table/+/act`);
         mqttClient.subscribe(`${TOPIC_BASE}/table/+/chat`);
+        mqttClient.subscribe(`${TOPIC_BASE}/wallet/+`);
       });
 
       mqttClient.on("message", (topic, payload) => {
         try {
           const msg = JSON.parse(payload.toString());
           const parts = topic.split("/");
+          if (parts[2] === "wallet") {
+            const wKey = decodeURIComponent(parts[3]);
+            const cur = knownWallets[wKey];
+            if (!cur || (msg.updatedAt || 0) >= (cur.updatedAt || 0)) {
+              knownWallets[wKey] = msg;
+              localStorage.setItem("nv21_wallets", JSON.stringify(knownWallets));
+            }
+            return;
+          }
           const tableId = parts[3];
           const kind = parts[4];
 
@@ -1015,6 +1046,9 @@
       if (!raw) { nameInput.focus(); return; }
       myName = raw;
       localStorage.setItem("nv21_name", myName);
+      const w = getWallet(myName);
+      myBankroll = w.bankroll;
+      myBrokeAt = w.brokeAt || 0;
       ensureAudio();
 
       if (!mqttConnected) {
@@ -1066,11 +1100,12 @@
       renderTablesBar();
       renderTable();
 
-      // Heartbeat every 5s + Host Watchdog every 2s
+      // Heartbeat every 5s + Host Watchdog every 2s + Rescue countdown every 1s
       setInterval(() => {
         if (myTableId) sendAction({ type: "heartbeat", id: myId });
       }, 5000);
       setInterval(runHostWatchdog, 2000);
+      setInterval(updateRescueUI, 1000);
 
       // Announce join in table chat
       sendChatMessage(`🎉 ${myName} 加入了第 ${myTableId.slice(1)} 桌！`, true);
@@ -1109,6 +1144,38 @@
       const me = st.seats.find(s => s && s.id === myId);
       if (me) {
         myBankroll = me.bankroll;
+        if (me.bankroll === 0 && me.bet === 0 && st.phase !== "playing") {
+          if (!myBrokeAt) myBrokeAt = Date.now();
+        } else if (me.bankroll > 0) {
+          myBrokeAt = 0;
+        }
+        const persistAmt = st.phase === "betting" ? (me.bankroll + me.bet) : me.bankroll;
+        saveWallet(myName, persistAmt, myBrokeAt);
+      }
+    }
+
+    function updateRescueUI() {
+      const st = knownTables[myTableId];
+      const me = st?.seats.find(s => s && s.id === myId);
+      const rBtn = document.getElementById("rescueBtn");
+      const sBtn = document.getElementById("switchNameBtn");
+      if (!me || me.bankroll > 0 || me.bet > 0 || st.phase === "playing") {
+        rBtn.style.display = "none";
+        sBtn.style.display = "none";
+        return;
+      }
+      rBtn.style.display = "inline-block";
+      sBtn.style.display = "inline-block";
+      const elapsed = Date.now() - (myBrokeAt || Date.now());
+      const remain = Math.max(0, RESCUE_COOLDOWN_MS - elapsed);
+      if (remain > 0) {
+        const mins = String(Math.floor(remain / 60000)).padStart(2, "0");
+        const secs = String(Math.floor((remain % 60000) / 1000)).padStart(2, "0");
+        rBtn.disabled = true;
+        rBtn.textContent = `⏳ 破產冷卻 ${mins}:${secs}`;
+      } else {
+        rBtn.disabled = false;
+        rBtn.textContent = "🎁 領取救濟金 $1,000";
       }
     }
 
@@ -1408,7 +1475,7 @@
       const me = meIdx !== -1 ? st.seats[meIdx] : null;
       if (me) {
         document.getElementById("bankrollVal").textContent = `$${me.bankroll.toLocaleString()}`;
-        document.getElementById("rescueBtn").style.display = (me.bankroll === 0 && me.bet === 0 && st.phase === "betting") ? "inline-block" : "none";
+        updateRescueUI();
       }
 
       // Dealer render
@@ -1466,8 +1533,8 @@
 
         seatEl.innerHTML = `
           <div class="seat-top">
-            <span class="seat-name">${isMe ? "⭐ " : ""}${s.name}</span>
-            <span class="seat-bet">$${s.bet}</span>
+            <span class="seat-name">${isMe ? "⭐ " : ""}${s.name} <small style="color:#ffd700;font-weight:700;">($${s.bankroll.toLocaleString()})</small></span>
+            <span class="seat-bet">押 $${s.bet}</span>
           </div>
           <div class="seat-cards"></div>
           ${resHtml}
@@ -1573,8 +1640,19 @@
     });
 
     document.getElementById("rescueBtn").addEventListener("click", () => {
+      const remain = RESCUE_COOLDOWN_MS - (Date.now() - (myBrokeAt || Date.now()));
+      if (remain > 0) return;
+      myBrokeAt = 0;
       sfx.win();
       sendAction({ type: "rescue" });
+    });
+
+    document.getElementById("switchNameBtn").addEventListener("click", () => {
+      if (myTableId) sendAction({ type: "leave", id: myId });
+      myTableId = null;
+      document.getElementById("playerNameInput").value = "";
+      document.getElementById("joinModal").style.display = "flex";
+      document.getElementById("playerNameInput").focus();
     });
 
     document.getElementById("soundToggle").addEventListener("click", (e) => {
