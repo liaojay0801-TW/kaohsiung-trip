@@ -380,6 +380,11 @@
       box-shadow: 0 0 28px rgba(0, 245, 212, 0.55), inset 0 0 18px rgba(0, 245, 212, 0.18);
       transform: translateY(-6px);
     }
+    .seat.away {
+      opacity: 0.55;
+      border-color: rgba(255, 255, 255, 0.18);
+      border-style: dashed;
+    }
     .seat-top {
       width: 100%;
       display: flex;
@@ -626,6 +631,123 @@
       .chip { width: 50px; height: 50px; font-size: 11px; }
       .act-btn { padding: 10px 15px; font-size: 13.5px; }
     }
+
+    /* Collapsible Side Status & Chat Panel */
+    .side-toggle {
+      position: fixed;
+      right: 16px;
+      bottom: 18px;
+      z-index: 950;
+      background: linear-gradient(135deg, #00f5d4, #00bbf9);
+      color: #001820;
+      border: none;
+      border-radius: 999px;
+      padding: 10px 16px;
+      font-family: 'Noto Sans TC', sans-serif;
+      font-size: 13.5px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 245, 212, 0.45);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .side-badge {
+      background: var(--neon-pink);
+      color: #fff;
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      display: none;
+    }
+    .side-badge.show { display: inline-block; }
+    .side-panel {
+      position: fixed;
+      right: 16px;
+      bottom: 68px;
+      width: min(330px, calc(100vw - 32px));
+      height: 390px;
+      z-index: 950;
+      background: rgba(8, 13, 24, 0.94);
+      backdrop-filter: blur(14px);
+      border: 1.5px solid rgba(0, 245, 212, 0.45);
+      border-radius: 18px;
+      box-shadow: 0 18px 50px rgba(0,0,0,0.85);
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .side-panel.open { display: flex; }
+    .side-head {
+      padding: 10px 14px;
+      background: rgba(0, 245, 212, 0.12);
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--neon-cyan);
+    }
+    .side-close {
+      background: none;
+      border: none;
+      color: #a9b7c6;
+      font-size: 18px;
+      cursor: pointer;
+    }
+    .side-feed {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12.5px;
+    }
+    .feed-item {
+      background: rgba(255,255,255,0.06);
+      padding: 6px 10px;
+      border-radius: 10px;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+    .feed-item.sys {
+      background: rgba(255, 215, 0, 0.08);
+      border-left: 3px solid var(--gold);
+      color: #d9e2ec;
+      font-size: 12px;
+    }
+    .feed-sender { font-weight: 800; color: var(--neon-cyan); margin-right: 6px; }
+    .feed-sender.me { color: var(--gold); }
+    .side-input-row {
+      display: flex;
+      gap: 6px;
+      padding: 8px 10px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      background: rgba(0,0,0,0.4);
+    }
+    .side-input {
+      flex: 1;
+      background: rgba(255,255,255,0.09);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 10px;
+      padding: 7px 10px;
+      color: #fff;
+      font-size: 13px;
+      outline: none;
+    }
+    .side-input:focus { border-color: var(--neon-cyan); }
+    .side-send {
+      background: var(--gold);
+      color: #000;
+      border: none;
+      border-radius: 10px;
+      padding: 0 13px;
+      font-weight: 900;
+      font-size: 13px;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -705,6 +827,10 @@
 
     <div class="action-bar" id="resultActions" style="display:none;">
       <button class="act-btn btn-deal" id="btnNextRound">🔄 立即進入下一局</button>
+    </div>
+
+    <div class="action-bar" id="backActions" style="display:none;">
+      <button class="act-btn btn-hit" id="btnBackToTable">🔙 回到牌桌</button>
     </div>
   </section>
 
@@ -902,6 +1028,7 @@
         hint.style.color = "#00f5d4";
         mqttClient.subscribe(`${TOPIC_BASE}/table/+/state`);
         mqttClient.subscribe(`${TOPIC_BASE}/table/+/act`);
+        mqttClient.subscribe(`${TOPIC_BASE}/table/+/feed`);
         mqttClient.subscribe(`${TOPIC_BASE}/wallet/+`);
       });
 
@@ -930,6 +1057,8 @@
             renderTablesBar();
           } else if (kind === "act" && tableId === myTableId) {
             handleTableActionAsHost(tableId, msg);
+          } else if (kind === "feed" && tableId === myTableId) {
+            appendFeedMsg(msg);
           }
         } catch (e) { /* ignore malformed */ }
       });
@@ -1018,6 +1147,7 @@
         } else {
           publishState(myTableId, st);
         }
+        sendFeedMsg(`🟢 ${myAvatar} ${myName} 加入了第 ${myTableId.slice(1)} 桌`, true);
       } else {
         sendAction({ type: "join", id: myId, name: myName, bankroll: myBankroll, avatar: myAvatar });
       }
@@ -1051,14 +1181,17 @@
     }
 
     function makeSeatObj(id, name, bankroll, avatar = "🦊") {
+      const now = Date.now();
       return {
         id, name, bankroll, avatar,
         bet: 0,
         ready: false,
+        away: false,
         hand: [],
         status: "", // playing | stood | bust | bj
         outcome: "", // win | lose | push | bj
-        lastSeen: Date.now()
+        lastSeen: now,
+        lastActionAt: now
       };
     }
 
@@ -1135,6 +1268,8 @@
       if (act.type === "leave") {
         const idx = st.seats.findIndex(s => s && s.id === act.id);
         if (idx !== -1) {
+          const left = st.seats[idx];
+          sendFeedMsg(`🔴 ${left.avatar || "🦊"} ${left.name} 離開了牌桌`, true);
           if (st.phase === "playing" && st.turnSeatIdx === idx) {
             st.seats[idx].status = "stood";
             advanceTurn(tid, st);
@@ -1157,6 +1292,7 @@
           if (emptyIdx !== -1) {
             st.seats[emptyIdx] = makeSeatObj(act.id, act.name, act.bankroll ?? 2000, act.avatar || "🦊");
             publishState(tid, st);
+            sendFeedMsg(`🟢 ${act.avatar || "🦊"} ${act.name} 加入了第 ${tid.slice(1)} 桌`, true);
           }
         }
         return;
@@ -1166,6 +1302,18 @@
       if (seatIdx === -1) return;
       const seat = st.seats[seatIdx];
       seat.lastSeen = now;
+      seat.lastActionAt = now;
+
+      if (act.type === "back") {
+        if (seat.away) {
+          seat.away = false;
+          publishState(tid, st);
+          sendFeedMsg(`🔙 ${seat.avatar || "🦊"} ${seat.name} 回到了牌桌`, true);
+        }
+        return;
+      }
+
+      if (seat.away) return;
 
       if (act.type === "bet" && st.phase === "betting" && !seat.ready) {
         const amt = act.bet;
@@ -1177,7 +1325,7 @@
       } else if (act.type === "lock_bet" && st.phase === "betting") {
         if (seat.bet > 0) {
           seat.ready = true;
-          const activeSeats = st.seats.filter(s => s && (now - s.lastSeen < 25000));
+          const activeSeats = st.seats.filter(s => s && !s.away && (now - s.lastSeen < 25000));
           const allReady = activeSeats.length > 0 && activeSeats.every(s => s.ready);
           if (allReady) {
             startMultiplayerRound(tid, st);
@@ -1327,6 +1475,7 @@
       cur.seats.forEach((s, i) => {
         if (!s) return;
         if (now - s.lastSeen > 22000) {
+          sendFeedMsg(`🔴 ${s.avatar || "🦊"} ${s.name} 離開了牌桌`, true);
           cur.seats[i] = null;
           return;
         }
@@ -1335,6 +1484,7 @@
         s.hand = [];
         s.status = "";
         s.outcome = "";
+        s.lastActionAt = now;
       });
       publishState(tid, cur);
     }
@@ -1367,9 +1517,17 @@
       } else if (st.phase === "betting") {
         let changed = false;
         st.seats.forEach((s, i) => {
-          if (s && s.id !== myId && (now - s.lastSeen > 22000)) {
+          if (!s) return;
+          if (s.id !== myId && (now - s.lastSeen > 22000)) {
+            sendFeedMsg(`🔴 ${s.avatar || "🦊"} ${s.name} 離開了牌桌`, true);
             st.seats[i] = null;
             changed = true;
+            return;
+          }
+          if (!s.away && !s.ready && s.bet === 0 && (now - (s.lastActionAt || s.lastSeen) > 15000)) {
+            s.away = true;
+            changed = true;
+            sendFeedMsg(`💤 ${s.avatar || "🦊"} ${s.name} 超過15秒未動作，自動暫離`, true);
           }
         });
         if (st.betDeadline && now >= st.betDeadline) {
@@ -1389,6 +1547,8 @@
         const offline = turnSeat && turnSeat.id !== myId && (now - turnSeat.lastSeen > 25000);
         if (turnSeat && (timedOut || offline)) {
           turnSeat.status = "stood";
+          turnSeat.away = true;
+          sendFeedMsg(`💤 ${turnSeat.avatar || "🦊"} ${turnSeat.name} 超時未動作，自動暫離`, true);
           advanceTurn(myTableId, st);
         }
       }
@@ -1455,11 +1615,12 @@
         const isMe = s.id === myId;
         const isTurn = st.phase === "playing" && st.turnSeatIdx === idx;
         const seatEl = document.createElement("div");
-        seatEl.className = `seat ${isMe ? "is-me" : ""} ${isTurn ? "active-turn" : ""}`;
+        seatEl.className = `seat ${isMe ? "is-me" : ""} ${isTurn ? "active-turn" : ""} ${s.away ? "away" : ""}`;
 
         const score = s.hand.length ? handValue(s.hand) : "";
         let resHtml = "";
-        if (st.phase === "betting" && s.ready) resHtml = `<div class="seat-result ready">已下注 READY</div>`;
+        if (s.away) resHtml = `<div class="seat-result" style="background:rgba(255,255,255,0.14);color:#cbd5e1;">💤 暫離中</div>`;
+        else if (st.phase === "betting" && s.ready) resHtml = `<div class="seat-result ready">已下注 READY</div>`;
         else if (s.outcome === "bj") resHtml = `<div class="seat-result bj">⚡ BLACKJACK!</div>`;
         else if (s.outcome === "win") resHtml = `<div class="seat-result win">🏆 勝利 +$${s.bet}</div>`;
         else if (s.outcome === "lose") resHtml = `<div class="seat-result lose">${s.status === "bust" ? "💥 爆牌" : "💀 輸了"}</div>`;
@@ -1502,13 +1663,15 @@
       }
 
       // Controls visibility
-      const isBetting = st.phase === "betting";
-      const isMyTurn = st.phase === "playing" && meIdx !== -1 && st.turnSeatIdx === meIdx;
-      const isResult = st.phase === "result";
+      const isAway = !!(me && me.away);
+      const isBetting = st.phase === "betting" && !isAway;
+      const isMyTurn = st.phase === "playing" && !isAway && meIdx !== -1 && st.turnSeatIdx === meIdx;
+      const isResult = st.phase === "result" && !isAway;
       document.getElementById("chipsRack").style.display = isBetting ? "flex" : "none";
       document.getElementById("betActions").style.display = isBetting ? "flex" : "none";
       document.getElementById("playActions").style.display = isMyTurn ? "flex" : "none";
       document.getElementById("resultActions").style.display = isResult ? "flex" : "none";
+      document.getElementById("backActions").style.display = isAway ? "flex" : "none";
 
       if (me && isBetting) {
         const locked = me.ready;
@@ -1634,6 +1797,101 @@
         prompt("請複製以下網址傳給朋友：", window.location.href);
       }
     });
+
+    document.getElementById("btnBackToTable").addEventListener("click", () => {
+      sfx.win();
+      sendAction({ type: "back" });
+    });
+
+    // ====== Collapsible Side Status & Chat Panel ======
+    let sideOpen = false;
+    let sideUnread = 0;
+    const seenFeedIds = new Set();
+
+    function sendFeedMsg(text, isSys = false) {
+      if (!mqttClient || !mqttConnected || !myTableId || !text.trim()) return;
+      const msg = {
+        id: myId + "_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        senderId: myId,
+        avatar: myAvatar,
+        name: myName,
+        text: text.trim().slice(0, 120),
+        sys: isSys,
+        ts: Date.now()
+      };
+      appendFeedMsg(msg);
+      mqttClient.publish(`${TOPIC_BASE}/table/${myTableId}/feed`, JSON.stringify(msg));
+    }
+
+    function appendFeedMsg(msg) {
+      if (msg.id && seenFeedIds.has(msg.id)) return;
+      if (msg.id) seenFeedIds.add(msg.id);
+
+      const box = document.getElementById("sideFeed");
+      const div = document.createElement("div");
+      if (msg.sys) {
+        div.className = "feed-item sys";
+        div.textContent = msg.text;
+      } else {
+        div.className = "feed-item";
+        const isMe = msg.senderId === myId;
+        const sender = document.createElement("span");
+        sender.className = "feed-sender" + (isMe ? " me" : "");
+        sender.textContent = `${msg.avatar || "🦊"} ${msg.name}:`;
+        div.appendChild(sender);
+        div.appendChild(document.createTextNode(msg.text));
+      }
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+
+      if (!sideOpen) {
+        sideUnread++;
+        const badge = document.getElementById("sideBadge");
+        badge.textContent = sideUnread;
+        badge.classList.add("show");
+      }
+    }
+
+    function toggleSidePanel(force) {
+      sideOpen = typeof force === "boolean" ? force : !sideOpen;
+      document.getElementById("sidePanel").classList.toggle("open", sideOpen);
+      if (sideOpen) {
+        sideUnread = 0;
+        document.getElementById("sideBadge").classList.remove("show");
+        document.getElementById("sideInput").focus();
+      }
+    }
+
+    document.getElementById("sideToggle").addEventListener("click", () => toggleSidePanel());
+    document.getElementById("sideClose").addEventListener("click", () => toggleSidePanel(false));
+    document.getElementById("sideSend").addEventListener("click", () => {
+      const inp = document.getElementById("sideInput");
+      if (inp.value.trim()) {
+        sendFeedMsg(inp.value, false);
+        inp.value = "";
+      }
+    });
+    document.getElementById("sideInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") document.getElementById("sideSend").click();
+    });
   </script>
+
+  <!-- Collapsible Side Status & Chat Panel -->
+  <button class="side-toggle" id="sideToggle">
+    📋 狀態 & 聊天 <span class="side-badge" id="sideBadge">0</span>
+  </button>
+  <aside class="side-panel" id="sidePanel">
+    <div class="side-head">
+      <span>📋 牌桌動態與聊天</span>
+      <button class="side-close" id="sideClose">✕</button>
+    </div>
+    <div class="side-feed" id="sideFeed">
+      <div class="feed-item sys">這裡會顯示玩家進出、暫離狀態與聊天訊息</div>
+    </div>
+    <div class="side-input-row">
+      <input type="text" class="side-input" id="sideInput" maxlength="120" placeholder="在這裡打字聊天..." />
+      <button class="side-send" id="sideSend">送出</button>
+    </div>
+  </aside>
 </body>
 </html>
